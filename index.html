@@ -1140,7 +1140,7 @@
 
     function createCookware(prefix = 'p') {
       return [
-        { uid: `${prefix}_wok`, id: 'wok', name: '黑铁炒锅', icon: '🍳', cost: 2, cap: 3, cookBonus: 1, skillDesc: '休息：从顾客牌堆拉 1 位进大厅', rested: false, frozen: 0, staged: [], dish: null },
+        { uid: `${prefix}_wok`, id: 'wok', name: '黑铁炒锅', icon: '🍳', cost: 2, cap: 3, cookBonus: 1, skillDesc: '休息：拉一个新的顾客进大厅', rested: false, frozen: 0, staged: [], dish: null },
         { uid: `${prefix}_pot`, id: 'claypot', name: '秘银砂锅', icon: '🍲', cost: 2, cap: 2, cookBonus: 0, skillDesc: '特性：菜肴上菜后抽 1 张牌', rested: false, frozen: 0, staged: [], dish: null },
         { uid: `${prefix}_grl`, id: 'grill', name: '矮人烤架', icon: '🔥', cost: 1, cap: 1, cookBonus: 2, skillDesc: '休息并支付2精力：从弃牌堆召回1张食材并直接烹饪。', rested: false, frozen: 0, staged: [], dish: null }
       ];
@@ -1877,7 +1877,7 @@
     function showCardDetail(c) {
       if (!c) { state.detailStripHtml = ''; return; }
       if (c.kind === 'ability') {
-        state.detailStripHtml = `<strong class="text-sky-300">${c.icon} ${c.name}</strong>（能力 · ${c.cost}精力）<br/><span class="text-amber-100/85">${c.effect}</span>`;
+        state.detailStripHtml = `<strong class="text-sky-300">${c.icon} ${c.name}</strong>（能力 · ${c.cost}精力）<br/><span class="text-amber-100/85">${fmtText(c.effect || '无。')}</span>`;
       } else {
         const costLabel = c.costType === 'discard' ? '弃1手牌' : `消耗 ${c.cost || 0}⚡`;
         state.detailStripHtml = `<strong class="text-amber-200">${c.icon} ${c.name}</strong>（${c.flavor} · ${costLabel} · 美味 ${c.baseVal}+${c.cookBonus} · ${(c.tags || []).join('/')}）<div class="text-amber-50/90 mt-0.5">${fmtText(c.effect || '无。')}</div>${fmtFlavor(c.flavorText)}`;
@@ -2524,7 +2524,7 @@
               ${cw.staged.length ? `<button id="mcw-undo" class="btn-slate rounded-xl px-3 py-2 text-xs">取回</button>` : ''}
               ${(cw.id === 'wok' || cw.id === 'grill') && !cw.rested && cw.frozen === 0 ? `
                 <button id="mcw-skill" class="w-full btn-slate rounded-xl py-1.5 text-xs text-amber-200 border-amber-300/30">
-                  发动厨具技能：${cw.id === 'wok' ? '休息拉 1 位新顾客' : '休息并支付2⚡：召回并直接烹饪'}
+                  发动厨具技能：${cw.id === 'wok' ? '休息：拉一个新的顾客进大厅' : '休息并支付2⚡：召回并直接烹饪'}
                 </button>
               ` : ''}
             `}
@@ -2656,7 +2656,7 @@
       openModal(`
         <h3 class="text-base font-bold text-amber-200 mb-2.5">${title}</h3>
         <div class="grid grid-cols-2 gap-2">
-          ${cards.map((c, i) => `<button data-pick="${i}" class="parchment-card rounded-xl p-2.5 text-left text-xs"><strong>${c.icon} ${c.name}</strong><div class="text-[11px] text-amber-900 font-bold">美味 ${c.baseVal}+${c.cookBonus} · ${c.costType === 'discard' ? '弃1牌' : `⚡${c.cost || 0}`}</div><div class="text-[10px] text-stone-600">${c.effect}</div></button>`).join('')}
+          ${cards.map((c, i) => `<button data-pick="${i}" class="parchment-card rounded-xl p-2.5 text-left text-xs"><strong>${c.icon} ${c.name}</strong><div class="text-[11px] text-amber-900 font-bold">美味 ${c.baseVal}+${c.cookBonus} · ${c.costType === 'discard' ? '弃1牌' : `⚡${c.cost || 0}`}</div><div class="text-[10px] text-stone-700">${fmtText(c.effect || '无。')}</div></button>`).join('')}
         </div>
       `);
       document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { closeModal(); onPick(cards[Number(b.dataset.pick)]); }));
@@ -2666,7 +2666,7 @@
       openModal(`
         <h3 class="text-base font-bold text-amber-200 mb-2.5">${title}</h3>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          ${list.map((c, i) => `<button data-cpick="${i}" class="cus-tile rounded-xl p-2.5 text-left text-xs"><strong>${c.icon} ${c.name}</strong><div class="text-[11px]">客流 ${c.traffic} · 要求 ${c.req} · 饱腹 ${c.satiety}</div><div class="text-[10px] text-stone-600 mt-0.5">${c.effect}</div></button>`).join('')}
+          ${list.map((c, i) => `<button data-cpick="${i}" class="cus-tile rounded-xl p-2.5 text-left text-xs"><strong>${c.icon} ${c.name}</strong><div class="text-[11px]">客流 ${c.traffic} · 要求 ${c.req} · 饱腹 ${c.satiety}</div><div class="text-[10px] text-stone-700 mt-0.5">${fmtText(c.effect || '无。')}</div></button>`).join('')}
         </div>
       `);
       document.querySelectorAll('[data-cpick]').forEach(b => b.addEventListener('click', () => { closeModal(); onPick(list[Number(b.dataset.cpick)]); }));
@@ -2870,7 +2870,7 @@
       // Enemy cookware mini icons
       const ecwRow = document.getElementById('enemy-cookware-row');
       ecwRow.innerHTML = state.enemyCookware.map(cw => `
-        <button data-ecw-id="${cw.id}" class="cw-tile ${cw.dish ? 'has-dish' : ''} ${cw.frozen > 0 ? 'is-frozen' : ''} ${cw.rested ? 'is-rested' : ''} rounded-lg px-2 py-1 text-[10px] flex items-center gap-1" title="查看敌方${cw.name}">
+        <button data-ecw-id="${cw.id}" class="cw-tile ${cw.dish ? 'has-dish' : ''} ${cw.frozen > 0 ? 'is-frozen' : ''} ${!cw.dish && cw.rested ? 'is-rested' : ''} rounded-lg px-2 py-1 text-[10px] flex items-center gap-1" title="查看敌方${cw.name}">
           <span>${cw.icon}</span>
           <span class="font-bold text-amber-100">${cw.dish ? '✨' : `${cw.cap - cw.staged.length}`}</span>
         </button>
@@ -2989,13 +2989,15 @@
       pk.innerHTML = state.cookware.map(cw => {
         const free = cw.cap - cw.staged.length;
         return `
-          <button data-cw-id="${cw.id}" class="cw-tile ${cw.dish ? 'has-dish' : ''} ${cw.frozen > 0 ? 'is-frozen' : ''} ${cw.rested ? 'is-rested' : ''} rounded-xl p-2 flex flex-col items-center gap-1">
+          <button data-cw-id="${cw.id}" class="cw-tile ${cw.dish ? 'has-dish' : ''} ${cw.frozen > 0 ? 'is-frozen' : ''} ${!cw.dish && cw.rested ? 'is-rested' : ''} rounded-xl p-2 flex flex-col items-center gap-1">
             <div class="w-full flex items-center justify-between text-[11px]">
               <span class="text-xl leading-none">${cw.icon}</span>
-              <span class="font-bold text-amber-300">⚡${cw.cost}</span>
+              ${cw.dish
+                ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-black text-[9px]">待上菜</span>'
+                : `<span class="font-bold text-amber-300">⚡${cw.cost}</span>`}
             </div>
-            <div class="text-[11px] font-bold ${cw.dish ? 'text-emerald-200' : 'text-amber-100'}">
-              ${cw.frozen > 0 ? `❄️${cw.frozen}` : cw.dish ? `美味 ${cw.dish.total}` : cw.rested ? '休息' : `空 ${free}/${cw.cap}`}
+            <div class="text-[11px] font-bold ${cw.dish ? 'text-emerald-100' : 'text-amber-100'}">
+              ${cw.frozen > 0 ? `❄️${cw.frozen}` : cw.dish ? `🍽️美味 ${cw.dish.total}` : cw.rested ? '休息' : `空 ${free}/${cw.cap}`}
             </div>
           </button>
         `;
