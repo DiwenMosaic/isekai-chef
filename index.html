@@ -18,9 +18,28 @@
     html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
       color: var(--text-cream);
       font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-      min-height: 100vh;
+      background: #04070f;
+    }
+    #viewport-root {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 50%, #0d152a 0%, #04070f 75%);
+    }
+    #game-stage {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 960px;
+      height: 640px;
+      transform-origin: center center;
+      transform: translate(-50%, -50%) scale(1);
+      overflow: hidden;
       background:
         radial-gradient(ellipse at 50% 48%, rgba(34,211,238,0.13) 0%, rgba(15,23,42,0.0) 58%),
         radial-gradient(ellipse at 50% 0%, rgba(244,63,94,0.18) 0%, transparent 45%),
@@ -29,6 +48,45 @@
         linear-gradient(90deg, rgba(34,211,238,0.05) 1px, transparent 1px),
         linear-gradient(180deg, #070a14 0%, #0d1428 48%, #070b16 100%);
       background-size: auto, auto, auto, 34px 34px, 34px 34px, auto;
+      box-shadow: 0 0 60px rgba(0,0,0,0.85), 0 0 0 1px rgba(56,189,248,0.28);
+    }
+    #game-stage.mode-portrait {
+      width: 420px;
+      height: 760px;
+    }
+    /* Portrait-specific locked compact layout so mobile portrait plays great */
+    #game-stage.mode-portrait #home-screen { padding: 12px; }
+    #game-stage.mode-portrait #home-card { padding: 14px; }
+    #game-stage.mode-portrait #home-hero { flex-direction: column; align-items: stretch; gap: 10px; padding-bottom: 12px; }
+    #game-stage.mode-portrait #home-title { font-size: 24px; }
+    #game-stage.mode-portrait #home-enemy-grid { grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 6px; max-height: 315px; overflow-y: auto; }
+    #game-stage.mode-portrait .home-enemy-card { flex-direction: row; align-items: center; padding: 7px 10px; gap: 8px; }
+    #game-stage.mode-portrait .home-enemy-desc { display: none; }
+    #game-stage.mode-portrait .home-enemy-skill { margin-top: 2px; }
+    #game-stage.mode-portrait #hud-progress-wrap { display: none; }
+    #game-stage.mode-portrait #hud-enemy-name { max-width: 72px; }
+    #game-stage.mode-portrait #hall-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    #game-stage.mode-portrait #enemy-last-action { max-width: 240px; }
+    #game-stage.mode-portrait #enemy-cookware-row { width: 100%; justify-content: flex-start; }
+    #game-stage.mode-portrait #detail-strip { bottom: 206px; left: 8px; right: 8px; }
+    #game-stage.mode-portrait #player-dock-actions .kbd-hint { display: none; }
+    #game-stage.mode-portrait .tcg-card { width: 82px; min-height: 116px; }
+    #game-stage.mode-portrait .tcg-art { height: 46px; font-size: 24px; }
+    #game-stage.mode-portrait #hand-row { height: 132px; gap: 6px; }
+    #game-stage.mode-portrait #poke-banner { width: 392px; padding: 10px 12px; }
+    #game-stage.mode-portrait #tut-bubble { max-width: 260px; font-size: 11px; padding: 8px 10px; }
+    #game-stage.mode-portrait .vn-box { width: 392px; padding: 16px 12px 12px; }
+    #game-stage.mode-portrait .vn-portrait { width: 46px; height: 46px; font-size: 24px; }
+    #game-stage.mode-portrait #vn-text { font-size: 13px; }
+    #game-stage.mode-portrait #modal-overlay > div { max-height: 670px; padding: 14px; }
+    .orient-btn {
+      transition: all 0.14s ease;
+    }
+    .orient-btn.active {
+      background: linear-gradient(180deg, rgba(245,185,66,0.92), rgba(217,119,6,0.92));
+      color: #1c1917;
+      border-color: #fde68a;
+      box-shadow: 0 0 12px rgba(245,185,66,0.45);
     }
     button, [data-hand-id], [data-hall-id], [data-res-id], [data-cw-id], [data-ecw-id], [data-pick], [data-cpick], [data-select-mon], [data-jump-stage] {
       touch-action: manipulation;
@@ -90,7 +148,7 @@
     /* Trading Card Styles (Hand) */
     .tcg-card {
       width: 98px;
-      min-height: 132px;
+      min-height: 124px;
       shrink: 0;
       border-radius: 8px;
       padding: 4px;
@@ -272,7 +330,7 @@
     /* Duel Turn Flash Banner */
     #duel-flash {
       pointer-events: none;
-      position: fixed;
+      position: absolute;
       inset: 0;
       z-index: 60;
       display: flex;
@@ -336,12 +394,7 @@
       background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.28);
       margin-left: 3px;
     }
-    @media (max-width: 640px) {
-      .kbd-hint { display: none; }
-      .touch-btn { min-height: 36px; }
-      .tcg-card { width: 88px; min-height: 122px; }
-      .tcg-art { height: 48px; font-size: 25px; }
-    }
+    /* Fixed 960x640 stage keeps layout, card sizes, and key hints locked on all devices */
     @keyframes floatToast {
       0% { opacity: 0; transform: translateY(8px); }
       15% { opacity: 1; transform: translateY(0); }
@@ -352,12 +405,12 @@
 
     /* Pokémon-style enemy action dialog box */
     #poke-banner {
-      position: fixed;
+      position: absolute;
       left: 50%;
-      bottom: max(16px, env(safe-area-inset-bottom));
+      bottom: 14px;
       transform: translateX(-50%);
       z-index: 65;
-      width: min(92vw, 520px);
+      width: 520px;
       background: linear-gradient(180deg, #0f172a 0%, #020617 100%);
       border: 3px solid #f8fafc;
       box-shadow: 0 0 0 3px #1e293b, 0 12px 32px rgba(0,0,0,0.8);
@@ -382,7 +435,7 @@
 
     /* Hearthstone-style Spotlight Coach Mask & Floating Bubble */
     #tut-mask {
-      position: fixed;
+      position: absolute;
       inset: 0;
       background: rgba(4, 7, 16, 0.72);
       z-index: 70;
@@ -402,9 +455,9 @@
       50% { filter: brightness(1.22); }
     }
     #tut-bubble {
-      position: fixed;
+      position: absolute;
       z-index: 90;
-      max-width: min(88vw, 290px);
+      max-width: 290px;
       background: linear-gradient(180deg, #fef9c3 0%, #fde047 100%);
       color: #1c1917;
       border: 2px solid #92400e;
@@ -419,8 +472,8 @@
     }
     #tut-bubble.show { display: block; }
     #tut-skip-float {
-      position: fixed;
-      top: 12px;
+      position: absolute;
+      top: 10px;
       right: 12px;
       z-index: 95;
       display: none;
@@ -429,7 +482,7 @@
 
     /* Visual Novel / AVG Dialogue Window for Tutorial */
     #vn-overlay {
-      position: fixed;
+      position: absolute;
       inset: 0;
       z-index: 110;
       background: linear-gradient(180deg, rgba(6, 10, 22, 0.35) 0%, rgba(6, 10, 22, 0.78) 100%);
@@ -437,18 +490,18 @@
       flex-direction: column;
       justify-content: flex-end;
       align-items: center;
-      padding: 16px 14px max(22px, env(safe-area-inset-bottom));
+      padding: 14px 16px 18px;
       cursor: pointer;
     }
     #vn-overlay.show { display: flex; }
     #vn-overlay.vn-top {
       justify-content: flex-start;
-      padding-top: max(18px, env(safe-area-inset-top));
+      padding-top: 18px;
       background: linear-gradient(0deg, rgba(6, 10, 22, 0.35) 0%, rgba(6, 10, 22, 0.78) 100%);
     }
     .vn-box {
       z-index: 130;
-      width: min(94vw, 680px);
+      width: 680px;
       background: linear-gradient(180deg, rgba(15, 23, 42, 0.96) 0%, rgba(7, 11, 22, 0.98) 100%);
       border: 2px solid #fbbf24;
       border-radius: 16px;
@@ -492,8 +545,10 @@
     }
   </style>
 </head>
-<body class="overflow-x-hidden">
-  <div id="toast-root" class="fixed top-3 right-3 z-50 flex flex-col gap-1.5 pointer-events-none max-w-[270px]"></div>
+<body>
+<div id="viewport-root">
+<div id="game-stage">
+  <div id="toast-root" class="absolute top-2.5 right-3 z-50 flex flex-col gap-1.5 pointer-events-none max-w-[270px]"></div>
         <div id="vn-overlay">
     <div class="vn-box">
       <div id="vn-plate" class="vn-plate enemy"></div>
@@ -522,21 +577,25 @@
   <div id="duel-flash"><div id="duel-flash-bar" class="duel-flash-bar bg-gradient-to-r from-transparent via-cyan-600/95 to-transparent text-white border-y-2 border-cyan-300"></div></div>
 
   <!-- HOME SCREEN -->
-  <div id="home-screen" class="min-h-screen flex flex-col justify-center items-center p-4">
-    <div class="w-full max-w-4xl brass-panel rounded-2xl p-5 sm:p-8">
-      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-5 border-b border-amber-200/15 pb-5">
+  <div id="home-screen" class="w-full h-full flex flex-col justify-center items-center p-5">
+    <div id="home-card" class="w-full max-w-[900px] brass-panel rounded-2xl p-6">
+      <div id="home-hero" class="flex flex-row items-center justify-between gap-5 border-b border-amber-200/15 pb-4">
         <div>
-          <span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-semibold mb-2">
+          <span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-semibold mb-1.5">
             ⚔️ 日式奇幻卡牌料理 · 静态轻量版
           </span>
-          <h1 class="text-3xl sm:text-4xl font-black tracking-wide text-amber-100">异世界特级厨师</h1>
-          <p class="text-amber-100/75 mt-2 text-xs sm:text-sm max-w-lg leading-relaxed">
+          <h1 id="home-title" class="text-3xl font-black tracking-wide text-amber-100">异世界特级厨师</h1>
+          <p class="text-amber-100/75 mt-1.5 text-xs max-w-lg leading-relaxed">
             你与对手使用<strong>完全一致的食材牌堆、厨具与饱腹度规则</strong>同场抢客，率先达到 <strong class="text-amber-300">40 客流量</strong> 即可夺魁。投入锅中<strong>不收额外精力</strong>，仅付食材本身费用；烹饪时再付厨具精力。
           </p>
         </div>
-        <div class="flex flex-col gap-2.5 min-w-[220px]">
-          <button id="btn-start-tutorial" class="btn-gold rounded-xl px-4 py-3 text-sm">📖 开始挑战（含新手引导）</button>
-          <button id="btn-skip-tutorial" class="btn-slate rounded-xl px-4 py-2.5 text-xs font-semibold border-amber-300/35">⚡ 跳过新手教程（从第4关开始）</button>
+        <div class="flex flex-col gap-2 min-w-[230px]">
+          <div class="grid grid-cols-2 gap-1.5 bg-slate-950/70 p-1 rounded-xl border border-amber-300/25">
+            <button id="btn-orient-landscape" class="orient-btn rounded-lg py-1.5 text-xs font-bold border border-transparent text-amber-100/80">🖥️ 横屏 3:2</button>
+            <button id="btn-orient-portrait" class="orient-btn rounded-lg py-1.5 text-xs font-bold border border-transparent text-amber-100/80">📱 竖屏 9:16</button>
+          </div>
+          <button id="btn-start-tutorial" class="btn-gold rounded-xl px-4 py-2.5 text-sm">📖 开始挑战（含新手引导）</button>
+          <button id="btn-skip-tutorial" class="btn-slate rounded-xl px-4 py-2 text-xs font-semibold border-amber-300/35">⚡ 跳过新手教程（从第4关开始）</button>
           <div class="flex items-center justify-between text-xs text-amber-100/65 px-1">
             <button id="btn-home-rules" class="underline hover:text-amber-300">规则/食谱</button>
             <button id="btn-home-sound" class="hover:text-amber-300">🔊 音效：开</button>
@@ -549,16 +608,16 @@
           <h2 class="text-sm sm:text-base font-bold text-amber-200">五大强敌（含基础实战关与第3关狩猎教学）</h2>
           <span class="text-[11px] text-amber-100/50">点击卡片直接开战</span>
         </div>
-        <div id="home-enemy-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5"></div>
+        <div id="home-enemy-grid" class="grid grid-cols-5 gap-2.5"></div>
       </div>
     </div>
   </div>
 
   <!-- GAME SCREEN -->
-  <div id="game-screen" class="hidden min-h-screen flex flex-col">
+  <div id="game-screen" class="hidden w-full h-full flex flex-col relative">
     <!-- Top Compact HUD -->
-    <header class="sticky top-0 z-30 bg-[#17110f]/95 backdrop-blur border-b border-amber-300/20 px-2.5 sm:px-4 py-2">
-      <div class="max-w-[1200px] mx-auto flex items-center justify-between gap-2">
+    <header class="z-30 shrink-0 bg-[#17110f]/95 backdrop-blur border-b border-amber-300/20 px-3 py-1.5">
+      <div class="w-full flex items-center justify-between gap-2">
         <div class="flex items-center gap-1.5 min-w-0">
           <button id="btn-back-home" class="btn-slate rounded-lg px-2 py-1 text-xs shrink-0">←</button>
           <span id="hud-stage-badge" class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/35 text-amber-300 text-[11px] font-bold shrink-0">1关</span>
@@ -568,7 +627,7 @@
 
         <div class="flex items-center gap-1.5 sm:gap-2.5 flex-1 justify-center">
           <div class="lp-box lp-player text-xs sm:text-sm font-black"><span>我 <b id="hud-player-traffic">0</b><small class="opacity-75 font-semibold">/<span class="win-goal-lbl">40</span></small></span></div>
-          <div class="hidden sm:flex flex-col w-28">
+          <div id="hud-progress-wrap" class="flex flex-col w-28">
             <div class="h-2 bg-slate-950 rounded-full overflow-hidden flex border border-cyan-400/35">
               <div id="bar-player" class="h-full bg-emerald-400 transition-all duration-300" style="width:0%"></div>
               <div class="flex-1"></div>
@@ -580,6 +639,7 @@
         </div>
 
         <div class="flex items-center gap-1 shrink-0">
+          <button id="btn-hud-orient" class="btn-slate rounded-lg px-1.5 py-1 text-[10px] font-bold text-amber-200" title="切换横屏/竖屏">横/竖</button>
           <button id="btn-open-log" class="btn-slate rounded-lg px-2 py-1 text-xs" title="战报">📜</button>
           <button id="btn-open-rules" class="btn-slate rounded-lg px-2 py-1 text-xs" title="规则">📖</button>
           <button id="btn-toggle-sound" class="btn-slate rounded-lg px-2 py-1 text-xs" title="音效">🔊</button>
@@ -601,7 +661,7 @@
       </div>
     </div>
 
-    <main class="flex-1 max-w-[1200px] w-full mx-auto p-2 sm:p-3 flex flex-col gap-2">
+    <main class="flex-1 w-full px-3 py-2 flex flex-col gap-1.5 overflow-hidden relative">
       <!-- ENEMY DUEL FIELD (Top) -->
       <section class="dl-enemy-panel rounded-xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
@@ -636,7 +696,7 @@
             <button id="btn-reserve-selected" class="btn-slate rounded-lg px-2 py-0.5 text-[11px]" disabled>📌预约(1⚡)</button>
           </div>
         </div>
-        <div id="hall-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-1.5"></div>
+        <div id="hall-grid" class="grid grid-cols-6 gap-2"></div>
       </section>
 
       <!-- COMPACT PLAYER COOKWARE / HUNTING / OWNED / RESERVED -->
@@ -661,14 +721,14 @@
         <div id="panel-reserved" class="hidden grid grid-cols-3 gap-1.5"></div>
       </section>
 
-      <!-- DETAIL STRIP (shows full info when clicking customer or hand card) -->
-      <div id="detail-strip" class="hidden brass-panel rounded-xl px-3 py-2 text-xs border-amber-400/40 flex flex-wrap items-center justify-between gap-2">
-        <div id="detail-strip-text" class="text-amber-50/95 leading-snug flex-1 min-w-[200px]"></div>
-        <button id="detail-strip-close" class="text-[11px] text-amber-200/70 hover:text-amber-100 shrink-0">收起</button>
+      <!-- DETAIL STRIP (floats above player dock so toggling never shifts locked stage layout) -->
+      <div id="detail-strip" class="hidden absolute left-3 right-3 bottom-[198px] z-35 brass-panel rounded-xl px-3 py-1.5 text-xs border-amber-400/55 shadow-2xl flex items-center justify-between gap-2">
+        <div id="detail-strip-text" class="text-amber-50/95 leading-snug flex-1 min-w-0"></div>
+        <button id="detail-strip-close" class="text-[11px] text-amber-200 hover:text-amber-100 shrink-0 font-bold">收起</button>
       </div>
 
       <!-- PLAYER DOCK & HAND -->
-      <section class="dl-player-panel rounded-xl p-2.5 safe-bottom mt-auto flex flex-col gap-2">
+      <section class="dl-player-panel rounded-xl p-2 mt-auto shrink-0 flex flex-col gap-1.5">
         <div class="flex flex-wrap items-center justify-between gap-1.5">
           <div class="flex items-center gap-1.5 text-xs">
             <span class="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 font-bold">⚡<span id="stat-stamina">0</span></span>
@@ -677,7 +737,7 @@
             <span id="hunting-status-indicator" class="hidden px-2 py-0.5 rounded bg-rose-900/75 text-rose-200 text-[10px] font-bold">狩猎中</span>
           </div>
 
-          <div class="flex flex-wrap items-center gap-1">
+          <div id="player-dock-actions" class="flex flex-wrap items-center gap-1">
             <button id="btn-act-discard" class="btn-slate touch-btn rounded-lg px-2 py-1 text-[11px] font-semibold" disabled>♻️弃+2⚡<span class="kbd-hint">D</span></button>
             <button id="btn-act-ability" class="btn-gold touch-btn rounded-lg px-2 py-1 text-[11px]" disabled>✨能力<span class="kbd-hint">A</span></button>
             <button id="btn-act-stage" class="btn-slate touch-btn rounded-lg px-2 py-1 text-[11px] font-semibold border-amber-300/40" disabled>🍲入锅<span class="kbd-hint">C</span></button>
@@ -686,18 +746,20 @@
           </div>
         </div>
 
-        <div id="hand-row" class="flex gap-2 overflow-x-auto pb-1 pt-1 scroll-thin min-h-[104px]"></div>
+        <div id="hand-row" class="flex gap-2 overflow-x-auto pb-1 pt-2 scroll-thin h-[142px] items-end"></div>
       </section>
     </main>
   </div>
 
   <!-- MODAL -->
-  <div id="modal-overlay" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
-    <div class="brass-panel rounded-2xl max-w-lg w-full max-h-[88vh] overflow-y-auto scroll-thin p-4 sm:p-5 relative">
+  <div id="modal-overlay" class="hidden absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="brass-panel rounded-2xl max-w-lg w-full max-h-[560px] overflow-y-auto scroll-thin p-4 sm:p-5 relative">
       <button id="modal-close" class="absolute top-3 right-3 w-7 h-7 rounded-full bg-stone-800 hover:bg-stone-700 text-amber-200 flex items-center justify-center text-xs font-bold">✕</button>
       <div id="modal-content"></div>
     </div>
   </div>
+</div>
+</div>
 
   <script>
   (() => {
@@ -898,6 +960,56 @@
     };
 
 
+    const STAGE_DIMS = {
+      landscape: { w: 960, h: 640 },
+      portrait: { w: 420, h: 760 }
+    };
+    let orientation = (() => {
+      try {
+        const saved = localStorage.getItem('chef_orientation');
+        if (saved === 'landscape' || saved === 'portrait') return saved;
+      } catch (e) {}
+      return window.innerHeight > window.innerWidth ? 'portrait' : 'landscape';
+    })();
+    let STAGE_W = STAGE_DIMS[orientation].w;
+    let STAGE_H = STAGE_DIMS[orientation].h;
+    function setOrientation(mode) {
+      orientation = (mode === 'portrait') ? 'portrait' : 'landscape';
+      STAGE_W = STAGE_DIMS[orientation].w;
+      STAGE_H = STAGE_DIMS[orientation].h;
+      try { localStorage.setItem('chef_orientation', orientation); } catch (e) {}
+      const stage = document.getElementById('game-stage');
+      if (stage) stage.classList.toggle('mode-portrait', orientation === 'portrait');
+      const bL = document.getElementById('btn-orient-landscape');
+      const bP = document.getElementById('btn-orient-portrait');
+      if (bL) bL.classList.toggle('active', orientation === 'landscape');
+      if (bP) bP.classList.toggle('active', orientation === 'portrait');
+      const bh = document.getElementById('btn-hud-orient');
+      if (bh) bh.textContent = orientation === 'portrait' ? '🖥️横屏' : '📱竖屏';
+      fitGameStage();
+      if (state.screen === 'game') requestAnimationFrame(updateCoach);
+    }
+    function fitGameStage() {
+      const stage = document.getElementById('game-stage');
+      if (!stage) return;
+      const scale = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
+      stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
+    }
+    function toStageRect(el) {
+      const stage = document.getElementById('game-stage');
+      const sr = stage.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      const sx = STAGE_W / (sr.width || STAGE_W);
+      const sy = STAGE_H / (sr.height || STAGE_H);
+      return {
+        left: (r.left - sr.left) * sx,
+        top: (r.top - sr.top) * sy,
+        width: r.width * sx,
+        height: r.height * sy,
+        bottom: (r.bottom - sr.top) * sy
+      };
+    }
+
     function playVN(lines) {
       return new Promise(resolve => {
         if (!lines || !lines.length) { resolve(); return; }
@@ -924,7 +1036,7 @@
             const sels = Array.isArray(line.highlight) ? line.highlight : [line.highlight];
             sels.forEach(s => document.querySelectorAll(s).forEach(el => {
               el.classList.add('vn-highlight');
-              if (s.includes('hand-row') || el.getBoundingClientRect().bottom > window.innerHeight * 0.72) {
+              if (s.includes('hand-row') || toStageRect(el).bottom > STAGE_H * 0.68) {
                 hasBottomTarget = true;
               }
             }));
@@ -1825,14 +1937,18 @@
         state.tutPhase = 1;
         state.tutorialStep = 1;
         state.isEnemyActing = true;
+        render(); // Immediately remove purchased tut_c1 from the hall and update owned count!
         (async () => {
           await playVN([
             { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', text: '“切！你的食材真是羸弱！光靠生吃小番茄可赢不了！”' },
-            { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', text: '“真正的厨师就得讲究烹饪！把食材放进厨具煮熟，不仅美味度暴涨，还能触发秘密食谱加成。”' },
-            { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', highlight: ['#enemy-cookware-row'], text: '“正好大厅来了位挑剔老饕，看老子用【黑铁炒锅】露一手！”' }
+            { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', text: '“真正的厨师就得讲究烹饪！把食材放进厨具煮熟，不仅美味度暴涨，还能触发秘密食谱加成。”' }
           ]);
           state.hall.push({ uid: 'tut_c_gourmet', id: 'c_gourmet', name: '挑剔老饕', icon: '🧐', traffic: 7, satiety: 2, req: 5, gold: 20, eaten: 0, fedDelic: 0, effect: '无。', flavorText: '只吃热锅现做的佳肴。' });
           SFX.click();
+          render(); // Show gourmet in hall before Baruk mentions him!
+          await playVN([
+            { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', highlight: ['#enemy-cookware-row', '[data-hall-id="tut_c_gourmet"]'], text: '“正好大厅来了位挑剔老饕，看老子用【黑铁炒锅】露一手！”' }
+          ]);
           await pokeSay('大厅进入了高要求顾客【挑剔老饕】（要求美味5）！', 780);
           state.enemyHand = state.enemyHand.filter(x => x.uid !== 'tut_ec3');
           state.enemyStamina = 2;
@@ -2296,22 +2412,22 @@
     function renderHome() {
       const grid = document.getElementById('home-enemy-grid');
       grid.innerHTML = ENEMIES.map(e => `
-        <button data-jump-stage="${e.stage}" class="text-left rounded-xl bg-stone-900/75 border border-amber-200/18 hover:border-amber-400/60 p-3 flex flex-col justify-between transition">
-          <div>
-            <div class="flex items-center justify-between text-[10px] mb-1.5">
+        <button data-jump-stage="${e.stage}" class="home-enemy-card text-left rounded-xl bg-stone-900/75 border border-amber-200/18 hover:border-amber-400/60 p-3 flex flex-col justify-between transition">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between text-[10px] mb-1">
               <span class="px-1.5 py-0.5 rounded ${e.hasTutorial ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300'} font-bold">第${e.stage}关${e.hasHunting ? '·狩猎' : ''}</span>
               <span class="text-amber-300/80">${e.difficulty}</span>
             </div>
             <div class="flex items-center gap-2">
               <span class="text-2xl">${e.avatar}</span>
-              <div>
-                <div class="font-bold text-sm text-amber-50">${e.name}</div>
-                <div class="text-[10px] text-rose-200">${e.title}</div>
+              <div class="min-w-0">
+                <div class="font-bold text-sm text-amber-50 truncate">${e.name}</div>
+                <div class="text-[10px] text-rose-200 truncate">${e.title}</div>
               </div>
             </div>
-            <div class="text-[11px] text-amber-100/70 mt-1.5 line-clamp-3">${e.origin}</div>
+            <div class="home-enemy-desc text-[11px] text-amber-100/70 mt-1.5 line-clamp-3">${e.origin}</div>
           </div>
-          <div class="mt-2 text-[10px] text-amber-300 font-semibold">技能：${e.skill.name}（${e.skill.cost}⚡）</div>
+          <div class="home-enemy-skill mt-2 text-[10px] text-amber-300 font-semibold shrink-0">技能：${e.skill.name}（${e.skill.cost}⚡）</div>
         </button>
       `).join('');
       grid.querySelectorAll('[data-jump-stage]').forEach(b => b.addEventListener('click', () => startStage(Number(b.dataset.jumpStage), true)));
@@ -2415,16 +2531,16 @@
       el.classList.add('tut-spotlight-target');
       el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
 
-      // Position floating bubble cleanly near target element
+      // Position floating bubble cleanly near target element in stage-local 960x640 coordinates
       bubble.textContent = step.msg;
       bubble.classList.add('show');
-      const rect = el.getBoundingClientRect();
-      const bw = Math.min(window.innerWidth * 0.88, 290);
+      const rect = toStageRect(el);
+      const bw = orientation === 'portrait' ? 260 : 290;
       let left = rect.left + rect.width / 2 - bw / 2;
-      left = Math.max(10, Math.min(window.innerWidth - bw - 10, left));
+      left = Math.max(12, Math.min(STAGE_W - bw - 12, left));
       const spaceAbove = rect.top;
-      let top = spaceAbove > 110 ? rect.top - 78 : rect.bottom + 12;
-      top = Math.max(10, Math.min(window.innerHeight - 90, top));
+      let top = spaceAbove > 110 ? rect.top - 76 : rect.bottom + 12;
+      top = Math.max(12, Math.min(STAGE_H - 92, top));
       bubble.style.left = `${left}px`;
       bubble.style.top = `${top}px`;
     }
@@ -2748,6 +2864,9 @@
     document.getElementById('btn-skip-tutorial').addEventListener('click', () => startStage(4, true));
     document.getElementById('btn-home-rules').addEventListener('click', openRulesModal);
     document.getElementById('btn-open-rules').addEventListener('click', openRulesModal);
+    document.getElementById('btn-orient-landscape').addEventListener('click', () => { SFX.click(); setOrientation('landscape'); });
+    document.getElementById('btn-orient-portrait').addEventListener('click', () => { SFX.click(); setOrientation('portrait'); });
+    document.getElementById('btn-hud-orient').addEventListener('click', () => { SFX.click(); setOrientation(orientation === 'portrait' ? 'landscape' : 'portrait'); });
     document.getElementById('btn-open-log').addEventListener('click', openLogModal);
     document.getElementById('btn-enemy-info').addEventListener('click', () => openEnemyIntroModal(state.enemy));
     document.getElementById('modal-close').addEventListener('click', closeModal);
@@ -2791,7 +2910,8 @@
     document.getElementById('btn-end-turn').addEventListener('click', endPlayerTurn);
     document.getElementById('poke-skip').addEventListener('click', () => { state.skipEnemyAnim = true; });
     document.getElementById('tut-skip-float').addEventListener('click', () => { state.tutorialActive = false; state.isHuntTut = false; updateCoach(); render(); });
-    window.addEventListener('resize', () => { if (state.screen === 'game') updateCoach(); });
+    window.addEventListener('resize', () => { fitGameStage(); if (state.screen === 'game') updateCoach(); });
+    window.addEventListener('orientationchange', () => { setTimeout(() => { fitGameStage(); if (state.screen === 'game') updateCoach(); }, 80); });
 
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
@@ -2836,6 +2956,7 @@
       else if (k === 'e') endPlayerTurn();
     });
 
+    setOrientation(orientation);
     renderHome();
   })();
   </script>
