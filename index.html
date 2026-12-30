@@ -66,6 +66,7 @@
     #game-stage.mode-portrait #hud-progress-wrap { display: none; }
     #game-stage.mode-portrait #hud-enemy-name { max-width: 72px; }
     #game-stage.mode-portrait #hall-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    #game-stage.mode-portrait #panel-owned { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 150px; }
     #game-stage.mode-portrait #enemy-last-action { max-width: 240px; }
     #game-stage.mode-portrait #enemy-cookware-row { width: 100%; justify-content: flex-start; }
     #game-stage.mode-portrait #detail-strip { bottom: 206px; left: 8px; right: 8px; }
@@ -548,7 +549,7 @@
 <body>
 <div id="viewport-root">
 <div id="game-stage">
-  <div id="toast-root" class="absolute top-2.5 right-3 z-50 flex flex-col gap-1.5 pointer-events-none max-w-[270px]"></div>
+  <div id="toast-root" class="absolute top-2.5 right-3 z-[160] flex flex-col gap-1.5 pointer-events-none max-w-[270px]"></div>
         <div id="vn-overlay">
     <div class="vn-box">
       <div id="vn-plate" class="vn-plate enemy"></div>
@@ -673,7 +674,8 @@
                 <span class="text-rose-100 font-black">×<span id="enemy-hand-count">0</span></span>
               </div>
               <span class="px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-400/45 text-amber-200 font-bold">⚡<span id="enemy-stamina">0</span></span>
-              <span class="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-400/40 text-emerald-200 font-bold">👑<span id="enemy-owned-count">0</span></span>
+              <button id="btn-open-enemy-owned" class="px-1.5 py-0.5 rounded bg-emerald-950/85 hover:bg-emerald-900/90 border border-emerald-400/50 text-emerald-200 font-bold cursor-pointer" title="查看敌方已拥有的顾客">👑<span id="enemy-owned-count">0</span></button>
+              <button id="btn-open-enemy-discard" class="px-1.5 py-0.5 rounded bg-slate-900/85 hover:bg-slate-800 border border-rose-300/35 text-rose-200 font-bold cursor-pointer" title="查看敌方弃牌堆">🗑️弃<span id="enemy-discard-count">0</span></button>
               <span id="hall-aura-badge" class="hidden px-1.5 py-0.5 rounded bg-purple-700 text-purple-50 font-bold">⚠️减半</span>
             </div>
             <div id="enemy-last-action" class="text-[10px] text-rose-100/80 truncate max-w-[230px] sm:max-w-[400px] mt-0.5">等待开局…</div>
@@ -716,7 +718,7 @@
         <!-- Hunting -->
         <div id="panel-hunting" class="hidden"></div>
         <!-- Owned -->
-        <div id="panel-owned" class="hidden flex flex-wrap gap-1.5 max-h-[120px] overflow-y-auto scroll-thin"></div>
+        <div id="panel-owned" class="hidden grid grid-cols-4 gap-2 max-h-[146px] overflow-y-auto scroll-thin pr-0.5"></div>
         <!-- Reserved -->
         <div id="panel-reserved" class="hidden grid grid-cols-3 gap-1.5"></div>
       </section>
@@ -733,7 +735,8 @@
           <div class="flex items-center gap-1.5 text-xs">
             <span class="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 font-bold">⚡<span id="stat-stamina">0</span></span>
             <span class="px-2 py-1 rounded-lg bg-yellow-500/15 border border-yellow-400/30 text-yellow-200 font-semibold">💰<span id="stat-gold">0</span></span>
-            <span class="px-2 py-1 rounded-lg bg-stone-900/70 border border-stone-700 text-stone-300 text-[11px]">牌<span id="stat-deck">0</span>/弃<span id="stat-discard">0</span></span>
+            <span class="px-2 py-1 rounded-lg bg-stone-900/70 border border-stone-700 text-stone-300 text-[11px]">牌<span id="stat-deck">0</span></span>
+            <button id="btn-open-discard" class="px-2 py-1 rounded-lg bg-stone-900/85 hover:bg-stone-800 border border-amber-300/35 text-amber-200 text-[11px] font-bold cursor-pointer" title="查看我方/敌方弃牌堆">🗑️弃<span id="stat-discard">0</span></button>
             <span id="hunting-status-indicator" class="hidden px-2 py-0.5 rounded bg-rose-900/75 text-rose-200 text-[10px] font-bold">狩猎中</span>
           </div>
 
@@ -886,7 +889,7 @@
         difficulty: '★★☆☆☆', persona: '实战演练 · 无狩猎', hasTutorial: false, hasHunting: false,
         origin: '王都南街最努力的年轻铁锅厨师，刚拿到街头厨艺大赛亚军。',
         flavorText: '“听说你刚从巴鲁克那学完了基本功？来和我堂堂正正比一场吧！”',
-        skill: { name: '贫民窟把戏', cost: 0, desc: '消耗0精力：若大厅没有流浪汉，将1名流浪汉加入大厅。' }
+        skill: { name: '铁锅噪响', cost: 1, desc: '消耗1精力：下个对手回合（你的回合），大厅内所有顾客客流量减半（向上取整）。' }
       },
       {
         stage: 3, id: 'enemy_rena', name: '蕾娜', title: '绯红林地猎手厨娘', avatar: '🏹',
@@ -945,6 +948,7 @@
       enemyDeck: [], enemyDiscard: [], enemyHand: [],
       enemyOwnedCustomers: [], enemyReservedCustomers: [], enemyCookware: [],
       enemySkillCooldown: 0,
+      playerHallHalved: false,
       // Shared Hall
       customerDeck: [], hall: [],
       // UI
@@ -1167,7 +1171,14 @@
     }
 
     const hasVagabond = () => state.hall.some(c => c.isVagabond);
-    const effTraffic = (c) => c.isVagabond ? 0 : (hasVagabond() ? Math.ceil(c.traffic / 2) : c.traffic);
+    const isHallHalvedForPlayer = () => !state.isEnemyActing && state.playerHallHalved;
+    const isInHall = (c) => !!c && state.hall.some(hc => hc.uid === c.uid);
+    const effTraffic = (c) => {
+      if (!c || c.isVagabond) return 0;
+      if (hasVagabond()) return Math.ceil(c.traffic / 2);
+      if (isHallHalvedForPlayer() && isInHall(c)) return Math.ceil(c.traffic / 2);
+      return c.traffic;
+    };
     const remReqOf = (c) => Math.max(0, (c.req || 0) - (c.fedDelic || 0));
 
     function recalcTraffic() {
@@ -1274,6 +1285,7 @@
       state.enemyDeck = createDeck(stageNum); state.enemyDiscard = []; state.enemyHand = [];
       state.enemyOwnedCustomers = []; state.enemyReservedCustomers = []; state.enemyCookware = createCookware('e');
       state.enemySkillCooldown = 0;
+      state.playerHallHalved = false;
 
       state.customerDeck = createCustomerDeck(); state.hall = [];
       state.selectedHandIds = []; state.selectedCustomerId = null; state.selectedCustomerZone = null;
@@ -1387,6 +1399,7 @@
       state.selectedCustomerId = null;
       state.selectedCustomerZone = null;
       state.detailStripHtml = '';
+      state.playerHallHalved = false;
       resetPartialFeeding();
       render();
 
@@ -1511,80 +1524,47 @@
       // First: serve any dishes already waiting in cookware
       await tryServeEnemyDishes();
 
-      // 2. PLAN BEFORE SPENDING CARDS! (Never waste cards for unspendable stamina!)
+      // 2. SMART ENEMY AI: enumerate raw serves, all cookware combos (1..cap), abilities, and rich fallback directions
       const targetsNow = getTargets();
-      const readyCw = state.enemyCookware.find(cw => !cw.frozen && !cw.rested && !cw.dish);
+      const readyCws = state.enemyCookware.filter(cw => !cw.frozen && !cw.rested && !cw.dish && cw.staged.length === 0);
       const handIngs = state.enemyHand.filter(c => c.kind === 'ingredient' && c.costType !== 'discard');
 
-      // Pick best affordable ingredient combo for 1 empty cookware to satisfy at least 1 customer
-      let bestPlan = null;
-      if (readyCw && targetsNow.length > 0 && handIngs.length > 0) {
-        // Max potential stamina enemy could generate without over-discarding
-        const maxRestSta = state.enemyOwnedCustomers.filter(c => !c.rested).length;
-        const maxMedSta = state.enemyHand.filter(c => c.kind === 'ability' && c.id === 'meditate').length * 2;
-        const maxDiscardBudget = Math.max(0, state.enemyHand.length - 2);
+      const calcMaxStaFor = (chosenUids) => {
+        const restSta = state.enemyOwnedCustomers.filter(c => !c.rested).length;
+        const medSta = state.enemyHand.filter(c => c.kind === 'ability' && c.id === 'meditate').length * 2;
+        const discardable = state.enemyHand.filter(c => c.kind === 'ingredient' && c.costType !== 'discard' && !chosenUids.has(c.uid)).length;
+        return state.enemyStamina + restSta + medSta + discardable * 2;
+      };
 
-        const sortedIngs = handIngs.slice().sort((a, b) => ((b.baseVal || 0) + (b.cookBonus || 0)) - ((a.baseVal || 0) + (a.cookBonus || 0)));
-        const chosen = [];
-        for (const ing of sortedIngs) {
-          if (chosen.length >= readyCw.cap) break;
-          if (ing.id === 'rock_boar' && chosen.length === 0 && sortedIngs.length === 1) continue;
-          chosen.push(ing);
-        }
-        if (chosen.length > 0) {
-          const evalDish = evaluateCookGroup(chosen, readyCw);
-          const canSatisfy = targetsNow.find(({ c }) => remReqOf(c) <= evalDish.total && (c.eaten || 0) < c.satiety);
-          const totalCost = chosen.reduce((s, x) => s + (x.cost || 0), 0) + readyCw.cost;
-          const remainingAfterChoose = state.enemyHand.length - chosen.length;
-          const maxPossibleSta = state.enemyStamina + maxRestSta + maxMedSta + Math.min(maxDiscardBudget, remainingAfterChoose) * 2;
-          if (canSatisfy && !evalDish.isPoison && maxPossibleSta >= totalCost) {
-            bestPlan = { cw: readyCw, ings: chosen, dishEval: evalDish, target: canSatisfy.c, neededSta: totalCost };
-          }
-        }
-      }
-
-      // Check if enemy wants to use its 1 signature skill
-      const sk = state.enemy.skill;
-      let wantSkill = false;
-      if (state.enemySkillCooldown === 0) {
-        if ((state.enemy.stage === 1 || state.enemy.stage === 2) && !hasVagabond() && Math.random() < 0.5) wantSkill = true;
-        else if (state.enemy.stage === 3 && state.enemyHand.length <= 5 && Math.random() < 0.65) wantSkill = true;
-        else if (state.enemy.stage === 4 && state.cookware.some(cw => cw.frozen === 0 && !cw.dish) && Math.random() < 0.6) wantSkill = true;
-        else if (state.enemy.stage === 5 && state.hall.length > 0 && state.enemyReservedCustomers.length < 3 && Math.random() < 0.6) wantSkill = true;
-      }
-
-      const targetStamina = (bestPlan ? bestPlan.neededSta : 0) + (wantSkill ? sk.cost : 0);
-
-      // Only generate stamina if there is a REAL plan to spend it!
-      if (targetStamina > 0) {
-        // 2a. Use 0-cost meditate first (free!)
-        for (let i = state.enemyHand.length - 1; i >= 0 && state.enemyStamina < targetStamina; i--) {
+      const ensureEnemyStamina = async (targetSta, protectedUids = new Set()) => {
+        if (state.enemyStamina >= targetSta) return;
+        // 2a. Free 0-cost meditate first
+        for (let i = state.enemyHand.length - 1; i >= 0 && state.enemyStamina < targetSta; i--) {
           const c = state.enemyHand[i];
           if (c.kind === 'ability' && c.id === 'meditate') {
             state.enemyHand.splice(i, 1); state.enemyDiscard.push(c);
             state.enemyStamina += 2;
             SFX.coin();
-            await pokeSay(`${eName} 发动了【冥想沉淀】，获得了 2 点精力！`);
+            await pokeSay(`${eName} 发动了【冥想沉淀】，获得了 2 点精力！`, 560);
           }
         }
-        // 2b. Rest owned customers (+1⚡ each, no card cost!)
+        // 2b. Rest owned customers (+1⚡ each, no card loss)
         for (const c of state.enemyOwnedCustomers) {
-          if (state.enemyStamina >= targetStamina) break;
+          if (state.enemyStamina >= targetSta) break;
           if (!c.rested) {
             c.rested = true;
             state.enemyStamina += 1;
             SFX.coin();
-            await pokeSay(`${eName} 休息了【${c.name}】，获得了 1 点精力！`, 520);
+            await pokeSay(`${eName} 休息了【${c.name}】，获得了 1 点精力！`, 500);
           }
         }
-        // 2c. Discard surplus weakest ingredients ONLY if not part of bestPlan!
-        const protectedIds = new Set(bestPlan ? bestPlan.ings.map(x => x.uid) : []);
-        while (state.enemyStamina < targetStamina) {
-          let weakIdx = -1, weakVal = 999;
+        // 2c. Discard weakest unprotected ingredients (+2⚡ each)
+        while (state.enemyStamina < targetSta) {
+          let weakIdx = -1, weakScore = 999;
           state.enemyHand.forEach((c, idx) => {
-            if (c.kind === 'ingredient' && !protectedIds.has(c.uid) && c.costType !== 'discard') {
-              const v = (c.baseVal || 0) + (c.cookBonus || 0);
-              if (v < weakVal) { weakVal = v; weakIdx = idx; }
+            if (c.kind === 'ingredient' && !protectedUids.has(c.uid) && c.costType !== 'discard') {
+              const v = (c.baseVal || 0) + (c.cookBonus || 0) - (c.cost || 0) * 0.5;
+              if (v < weakScore) { weakScore = v; weakIdx = idx; }
             }
           });
           if (weakIdx === -1) break;
@@ -1592,34 +1572,60 @@
           state.enemyDiscard.push(dropped);
           state.enemyStamina += 2;
           SFX.coin();
-          await pokeSay(`${eName} 丢弃了【${dropped.name}】，获得了 2 点精力！`, 560);
+          await pokeSay(`${eName} 丢弃了【${dropped.name}】，获得了 2 点精力！`, 540);
         }
-      }
+      };
 
-      // 3. Execute signature skill if affordable
-      if (wantSkill && state.enemyStamina >= sk.cost) {
-        if ((state.enemy.stage === 1 || state.enemy.stage === 2) && !hasVagabond()) {
+      const canRunSignatureSkill = () => {
+        if (state.enemySkillCooldown > 0) return false;
+        const st = state.enemy.stage;
+        if (st === 1 && !hasVagabond()) return true;
+        if (st === 2 && !state.playerHallHalved) return true;
+        if (st === 3 && state.enemyHand.length <= 6) return true;
+        if (st === 4 && state.cookware.some(cw => cw.frozen === 0 && !cw.dish)) return true;
+        if (st === 5 && state.hall.length > 0 && state.enemyReservedCustomers.length < 3) return true;
+        return false;
+      };
+
+      const executeSignatureSkill = async () => {
+        const sk = state.enemy.skill;
+        if (state.enemyStamina < sk.cost) return false;
+        const st = state.enemy.stage;
+        if (st === 1 && !hasVagabond()) {
           state.enemyStamina -= sk.cost; state.enemySkillCooldown = 2;
           state.hall.unshift({ ...VAGABOND_CARD, uid: nextUid('cus'), rested: false, eaten: 0, fedDelic: 0 });
           if (state.hall.length > 6) state.hall.pop();
           SFX.enemy();
           await pokeSay(`${eName} 发动了【${sk.name}】！将【流浪汉】加入了大厅！`, 820);
-        } else if (state.enemy.stage === 3) {
+          return true;
+        }
+        if (st === 2 && !state.playerHallHalved) {
+          state.enemyStamina -= sk.cost; state.enemySkillCooldown = 2;
+          state.playerHallHalved = true;
+          SFX.enemy();
+          await pokeSay(`${eName} 发动了【${sk.name}】！下个你的回合，大厅顾客客流量减半！`, 860);
+          return true;
+        }
+        if (st === 3) {
           state.enemyStamina -= sk.cost; state.enemySkillCooldown = 1;
           const lv = Math.random() < 0.45 ? 2 : 1;
           const m = shuffle(MONSTER_POOLS[lv])[0];
           state.enemyHand.push({ ...m, uid: nextUid('em'), kind: 'ingredient', cost: 0, costType: 'stamina', isLoot: true });
           SFX.huntWin();
           await pokeSay(`${eName} 发动了【${sk.name}】！捕获了【${m.name}】加入手牌！`, 820);
-        } else if (state.enemy.stage === 4) {
+          return true;
+        }
+        if (st === 4) {
           const tcw = state.cookware.find(cw => cw.frozen === 0 && !cw.dish);
           if (tcw) {
             state.enemyStamina -= sk.cost; state.enemySkillCooldown = 2;
             tcw.frozen = 1;
             SFX.poison();
             await pokeSay(`${eName} 发动了【${sk.name}】！冻结了你的【${tcw.name}】1回合！`, 820);
+            return true;
           }
-        } else if (state.enemy.stage === 5 && state.hall.length > 0 && state.enemyReservedCustomers.length < 3) {
+        }
+        if (st === 5 && state.hall.length > 0 && state.enemyReservedCustomers.length < 3) {
           state.enemyStamina -= sk.cost; state.enemySkillCooldown = 2;
           let bestIdx = 0;
           state.hall.forEach((c, i) => { if (c.traffic > state.hall[bestIdx].traffic) bestIdx = i; });
@@ -1628,26 +1634,223 @@
           refillHall();
           SFX.enemy();
           await pokeSay(`${eName} 发动了【${sk.name}】！将【${taken.name}】划入了自己的预约席！`, 820);
+          return true;
+        }
+        return false;
+      };
+
+      // Generate all 1..maxLen subsets of hand ingredients
+      const buildCombos = (arr, maxLen) => {
+        const res = [];
+        const lim = Math.min(arr.length, maxLen);
+        const dfs = (start, cur) => {
+          if (cur.length > 0) res.push(cur.slice());
+          if (cur.length === lim) return;
+          for (let i = start; i < arr.length; i++) {
+            cur.push(arr[i]);
+            dfs(i + 1, cur);
+            cur.pop();
+          }
+        };
+        dfs(0, []);
+        return res;
+      };
+
+      // Collect candidate plans (direct raw serves + cookware combos across ALL ready cookware)
+      const plans = [];
+      // 2.1 Direct raw serves (saves cookware stamina!)
+      for (const ing of handIngs) {
+        if (ing.rawPoison || ing.id === 'rock_boar' || ing.id === 'glow_shroom') continue;
+        const val = ing.baseVal || 0;
+        if (val <= 0) continue;
+        const cost = ing.cost || 0;
+        const uidSet = new Set([ing.uid]);
+        if (calcMaxStaFor(uidSet) < cost) continue;
+        for (const { c, zone } of targetsNow) {
+          if (remReqOf(c) <= val && (c.eaten || 0) < c.satiety) {
+            const score = effTraffic(c) * 3.1
+              + (ing.freeRawSatiety ? 4 : 0)
+              + (ing.drawOnServe || 0) * 2.2
+              + (ing.staminaOnServe || 0) * 1.8
+              + (ing.trafficBonusOnServe || 0) * 2.5
+              - cost * 1.0 + 1.5; // slight bonus for saving cookware
+            plans.push({ type: 'raw', ing, target: c, zone, neededSta: cost, protectedUids: uidSet, score });
+          }
+        }
+      }
+      // 2.2 Cooked dishes across every ready cookware & every 1..cap combo
+      if (readyCws.length > 0 && handIngs.length > 0 && targetsNow.length > 0) {
+        const capPool = handIngs.slice(0, 7); // keep search instant even with large hand
+        for (const cw of readyCws) {
+          const combos = buildCombos(capPool, cw.cap);
+          for (const ings of combos) {
+            const totalCost = ings.reduce((s, x) => s + (x.cost || 0), 0) + cw.cost;
+            const uidSet = new Set(ings.map(x => x.uid));
+            if (calcMaxStaFor(uidSet) < totalCost) continue;
+            const dish = evaluateCookGroup(ings, cw);
+            if (dish.isPoison) continue;
+            for (const { c, zone } of targetsNow) {
+              if (remReqOf(c) <= dish.total && (c.eaten || 0) < c.satiety) {
+                const over = Math.max(0, dish.total - remReqOf(c));
+                const score = effTraffic(c) * 3.0
+                  + (dish.trafficBonus || 0) * 2.6
+                  + (dish.drawOnServe || 0) * 2.2
+                  + (dish.hallTrafficBuff || 0) * 3.0
+                  - totalCost * 1.05
+                  - ings.length * 0.55
+                  - over * 0.25;
+                plans.push({ type: 'cook', cw, ings, dish, target: c, zone, neededSta: totalCost, protectedUids: uidSet, score });
+              }
+            }
+          }
         }
       }
 
-      // 4. Execute planned cook-and-serve!
-      if (bestPlan && state.enemyStamina >= bestPlan.neededSta) {
-        for (const ing of bestPlan.ings) {
+      plans.sort((a, b) => b.score - a.score);
+      // Slight personality variety: Stage 2 occasionally picks the 2nd-best valid line; higher stages play sharper
+      let bestPlan = null;
+      if (plans.length > 0) {
+        const pickIdx = (state.enemy.stage === 2 && plans.length > 1 && Math.random() < 0.25) ? 1 : 0;
+        bestPlan = plans[pickIdx];
+      }
+
+      const sk = state.enemy.skill;
+      let wantSkill = canRunSignatureSkill() && Math.random() < (state.enemy.stage === 2 ? 0.6 : 0.72);
+      // Ensure Vagabond/skill happens first if affordable alongside plan, or drop skill if it would break bestPlan
+      if (wantSkill && bestPlan) {
+        if (calcMaxStaFor(bestPlan.protectedUids) < bestPlan.neededSta + sk.cost) wantSkill = false;
+      }
+
+      if (bestPlan) {
+        const goalSta = bestPlan.neededSta + (wantSkill ? sk.cost : 0);
+        await ensureEnemyStamina(goalSta, bestPlan.protectedUids);
+        if (wantSkill && state.enemyStamina >= sk.cost) {
+          await executeSignatureSkill();
+        }
+        if (bestPlan.type === 'raw' && state.enemyStamina >= bestPlan.neededSta) {
+          const ing = bestPlan.ing;
+          const t = bestPlan.target;
           state.enemyStamina -= (ing.cost || 0);
           state.enemyHand = state.enemyHand.filter(c => c.uid !== ing.uid);
-          bestPlan.cw.staged.push(ing);
-          SFX.click();
-          await pokeSay(`${eName} 将【${ing.name}】放入了【${bestPlan.cw.name}】（付${ing.cost || 0}⚡）！`, 580);
+          state.enemyDiscard.push(ing);
+          if (bestPlan.zone === 'hall') state.hall = state.hall.filter(x => x.uid !== t.uid);
+          else state.enemyReservedCustomers = state.enemyReservedCustomers.filter(x => x.uid !== t.uid);
+          const got = effTraffic(t);
+          state.enemyOwnedCustomers.push({ ...t, traffic: got, rested: false, eaten: 0, fedDelic: 0 });
+          state.enemyBonusTraffic += (ing.trafficBonusOnServe || 0);
+          state.enemyGold += t.gold || 0;
+          if (ing.drawOnServe) drawFor('enemy', ing.drawOnServe);
+          if (ing.staminaOnServe) state.enemyStamina += ing.staminaOnServe;
+          SFX.serve();
+          await pokeSay(`${eName} 直接用【${ing.name}】满足了【${t.name}】（客流+${got}）！`, 820);
+        } else if (bestPlan.type === 'cook' && state.enemyStamina >= bestPlan.neededSta) {
+          for (const ing of bestPlan.ings) {
+            state.enemyStamina -= (ing.cost || 0);
+            state.enemyHand = state.enemyHand.filter(c => c.uid !== ing.uid);
+            bestPlan.cw.staged.push(ing);
+            SFX.click();
+            await pokeSay(`${eName} 将【${ing.name}】放入了【${bestPlan.cw.name}】（付${ing.cost || 0}⚡）！`, 540);
+          }
+          state.enemyStamina -= bestPlan.cw.cost;
+          bestPlan.cw.dish = evaluateCookGroup(bestPlan.cw.staged, bestPlan.cw);
+          bestPlan.cw.staged = [];
+          SFX.cook();
+          await pokeSay(`${eName} 使用【${bestPlan.cw.name}】烹饪出了${bestPlan.cw.dish.name}（美味${bestPlan.cw.dish.total}）！`, 760);
+          await tryServeEnemyDishes();
         }
-        state.enemyStamina -= bestPlan.cw.cost;
-        bestPlan.cw.dish = evaluateCookGroup(bestPlan.cw.staged, bestPlan.cw);
-        bestPlan.cw.staged = [];
-        SFX.cook();
-        await pokeSay(`${eName} 使用【${bestPlan.cw.name}】烹饪出了${bestPlan.cw.dish.name}（美味${bestPlan.cw.dish.total}）！`, 760);
-        await tryServeEnemyDishes();
-      } else if (!bestPlan) {
-        await pokeSay(`${eName} 评估局势后保留了手牌，没有浪费精力。`, 650);
+      } else {
+        // 3. NO optimal 1-turn capture: randomly choose a rich strategic direction!
+        const options = [];
+        if (canRunSignatureSkill() && calcMaxStaFor(new Set()) >= sk.cost) options.push('skill', 'skill');
+        if (state.hall.some(c => !c.isVagabond) && state.enemyReservedCustomers.length < 3 && calcMaxStaFor(new Set()) >= 1) options.push('reserve', 'reserve');
+        if (state.customerDeck.length > 0 && calcMaxStaFor(new Set()) >= 1) options.push('refresh');
+        const usefulAbility = state.enemyHand.find(c => c.kind === 'ability' && c.id !== 'meditate' && calcMaxStaFor(new Set([c.uid])) >= (c.cost || 0));
+        if (usefulAbility) options.push('ability');
+        // Pre-cook a dish for next turn!
+        let preCookPlan = null;
+        if (readyCws.length > 0 && handIngs.length > 0) {
+          const cw = readyCws.slice().sort((a, b) => a.cost - b.cost)[0];
+          const safeIngs = handIngs.filter(x => !x.rawPoison && x.id !== 'rock_boar').sort((a, b) => ((b.baseVal || 0) + (b.cookBonus || 0)) - ((a.baseVal || 0) + (a.cookBonus || 0)));
+          const pick = safeIngs.slice(0, Math.min(cw.cap, safeIngs.length, 2));
+          if (pick.length > 0) {
+            const pSet = new Set(pick.map(x => x.uid));
+            const pCost = pick.reduce((s, x) => s + (x.cost || 0), 0) + cw.cost;
+            const pDish = evaluateCookGroup(pick, cw);
+            if (!pDish.isPoison && calcMaxStaFor(pSet) >= pCost) {
+              preCookPlan = { cw, ings: pick, cost: pCost, uidSet: pSet };
+              options.push('prestage', 'prestage');
+            }
+          }
+        }
+        options.push('save');
+
+        const choice = options[Math.floor(Math.random() * options.length)];
+        if (choice === 'skill') {
+          await ensureEnemyStamina(sk.cost, new Set());
+          await executeSignatureSkill();
+        } else if (choice === 'reserve') {
+          await ensureEnemyStamina(1, new Set());
+          if (state.enemyStamina >= 1) {
+            const cands = state.hall.filter(c => !c.isVagabond).sort((a, b) => effTraffic(b) - effTraffic(a));
+            if (cands.length) {
+              const target = cands[0];
+              state.enemyStamina -= 1;
+              state.hall = state.hall.filter(x => x.uid !== target.uid);
+              state.enemyReservedCustomers.push(target);
+              refillHall();
+              SFX.click();
+              await pokeSay(`${eName} 花费 1⚡ 预约了【${target.name}】（客流${target.traffic}），防止被你抢走！`, 820);
+            }
+          }
+        } else if (choice === 'refresh') {
+          await ensureEnemyStamina(1, new Set());
+          if (state.enemyStamina >= 1 && state.customerDeck.length > 0) {
+            state.enemyStamina -= 1;
+            state.hall = [];
+            refillHall();
+            SFX.click();
+            await pokeSay(`${eName} 嫌大厅客人太弱，花费 1⚡ 刷新了大厅！`, 820);
+          }
+        } else if (choice === 'ability' && usefulAbility) {
+          await ensureEnemyStamina(usefulAbility.cost || 0, new Set([usefulAbility.uid]));
+          if (state.enemyStamina >= (usefulAbility.cost || 0)) {
+            state.enemyStamina -= (usefulAbility.cost || 0);
+            state.enemyHand = state.enemyHand.filter(x => x.uid !== usefulAbility.uid);
+            state.enemyDiscard.push(usefulAbility);
+            if (usefulAbility.id === 'guild_supply') { drawFor('enemy', 2); await pokeSay(`${eName} 发动【${usefulAbility.name}】，抽了 2 张牌！`, 720); }
+            else if (usefulAbility.id === 'forage_fruit') {
+              const plant = state.enemyDeck.find(x => x.kind === 'ingredient' && (x.tags || []).includes('植物'));
+              if (plant) { state.enemyDeck = state.enemyDeck.filter(x => x.uid !== plant.uid); state.enemyHand.push(plant); await pokeSay(`${eName} 发动【${usefulAbility.name}】，找到了【${plant.name}】！`, 720); }
+              else { drawFor('enemy', 1); await pokeSay(`${eName} 发动【${usefulAbility.name}】，抽了 1 张牌！`, 720); }
+            } else if (usefulAbility.id === 'bard_call' && state.customerDeck.length > 0) {
+              const nc = state.customerDeck.shift();
+              if (state.hall.length >= 6) state.hall.pop();
+              state.hall.unshift(nc);
+              await pokeSay(`${eName} 发动【${usefulAbility.name}】，招徕了【${nc.name}】进入大厅！`, 760);
+            } else if (usefulAbility.id === 'hunter_instinct') {
+              state.enemyStamina += 1; drawFor('enemy', 1);
+              await pokeSay(`${eName} 发动【${usefulAbility.name}】，获得 1⚡ 并抽 1 张牌！`, 720);
+            }
+          }
+        } else if (choice === 'prestage' && preCookPlan) {
+          await ensureEnemyStamina(preCookPlan.cost, preCookPlan.uidSet);
+          if (state.enemyStamina >= preCookPlan.cost) {
+            for (const ing of preCookPlan.ings) {
+              state.enemyStamina -= (ing.cost || 0);
+              state.enemyHand = state.enemyHand.filter(c => c.uid !== ing.uid);
+              preCookPlan.cw.staged.push(ing);
+              SFX.click();
+              await pokeSay(`${eName} 将【${ing.name}】放入了【${preCookPlan.cw.name}】（备菜）！`, 540);
+            }
+            state.enemyStamina -= preCookPlan.cw.cost;
+            preCookPlan.cw.dish = evaluateCookGroup(preCookPlan.cw.staged, preCookPlan.cw);
+            preCookPlan.cw.staged = [];
+            SFX.cook();
+            await pokeSay(`${eName} 提前用【${preCookPlan.cw.name}】备好了${preCookPlan.cw.dish.name}（美味${preCookPlan.cw.dish.total}）留到下回合！`, 820);
+          }
+        } else {
+          await pokeSay(`${eName} 暂时按兵不动，保留手牌蓄势待发。`, 650);
+        }
       }
 
       resetPartialFeeding();
@@ -1950,26 +2153,32 @@
             { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', highlight: ['#enemy-cookware-row', '[data-hall-id="tut_c_gourmet"]'], text: '“正好大厅来了位挑剔老饕，看老子用【黑铁炒锅】露一手！”' }
           ]);
           await pokeSay('大厅进入了高要求顾客【挑剔老饕】（要求美味5）！', 780);
+          const ec3 = state.enemyHand.find(x => x.uid === 'tut_ec3');
           state.enemyHand = state.enemyHand.filter(x => x.uid !== 'tut_ec3');
+          if (ec3) state.enemyDiscard.push(ec3);
           state.enemyStamina = 2;
           SFX.coin();
           await pokeSay('巴鲁克 丢弃了【蜜露番茄】，获得了 2 点精力！', 720);
+          const ec1 = state.enemyHand.find(x => x.uid === 'tut_ec1');
           state.enemyHand = state.enemyHand.filter(x => x.uid !== 'tut_ec1');
           state.enemyStamina = 1;
-          state.enemyCookware[0].staged = [{ icon: '🍗', name: '平原咕咕鸡' }];
+          state.enemyCookware[0].staged = [ec1 || { icon: '🍗', name: '平原咕咕鸡' }];
           SFX.click();
           await pokeSay('巴鲁克 将【平原咕咕鸡】放入了【黑铁炒锅】（付1⚡）！', 720);
+          const ec2 = state.enemyHand.find(x => x.uid === 'tut_ec2');
           state.enemyHand = state.enemyHand.filter(x => x.uid !== 'tut_ec2');
-          state.enemyCookware[0].staged.push({ icon: '🌿', name: '月光葱' });
+          state.enemyCookware[0].staged.push(ec2 || { icon: '🌿', name: '月光葱' });
           SFX.click();
           await pokeSay('巴鲁克 将【月光葱】放入了【黑铁炒锅】（付0⚡）！', 720);
           state.enemyStamina = 0;
+          const cookedIngs = state.enemyCookware[0].staged.slice();
           state.enemyCookware[0].staged = [];
-          state.enemyCookware[0].dish = { name: '《月光葱爆肉》', total: 5, isPoison: false, ingredients: [{ icon: '🍗', name: '平原咕咕鸡' }, { icon: '🌿', name: '月光葱' }] };
+          state.enemyCookware[0].dish = { name: '《月光葱爆肉》', total: 5, isPoison: false, ingredients: cookedIngs };
           SFX.cook();
           await pokeSay('巴鲁克 使用【黑铁炒锅】烹饪出了《月光葱爆肉》（美味5）！', 820);
           state.hall = state.hall.filter(x => x.uid !== 'tut_c_gourmet');
           state.enemyOwnedCustomers.push({ uid: 'tut_e_g', name: '挑剔老饕', icon: '🧐', traffic: 7, satiety: 2, req: 5, gold: 20, rested: false });
+          cookedIngs.forEach(i => state.enemyDiscard.push(i));
           state.enemyCookware[0].dish = null; state.enemyCookware[0].rested = true;
           SFX.serve();
           await pokeSay('巴鲁克 向【挑剔老饕】上菜了《月光葱爆肉》，获得了【挑剔老饕】（客流+7）！', 880);
@@ -2356,6 +2565,84 @@
       `);
     }
 
+    function openEnemyOwnedModal() {
+      const list = state.enemyOwnedCustomers || [];
+      const baseTraf = list.reduce((s, c) => s + (c.traffic || 0), 0);
+      openModal(`
+        <div class="flex items-center justify-between pr-8 mb-2.5">
+          <h3 class="text-base font-bold text-rose-200">👑 ${state.enemy.name} 已拥有的顾客（${list.length}位）</h3>
+        </div>
+        <div class="text-xs text-amber-100/80 mb-3">
+          顾客客流总计 <strong class="text-rose-300">${baseTraf}</strong>${state.enemyBonusTraffic ? ` · 额外加成 <strong class="text-amber-300">+${state.enemyBonusTraffic}</strong>` : ''} · 总客流 <strong class="text-rose-200">${state.enemyTraffic}</strong>
+        </div>
+        ${list.length
+          ? `<div class="grid grid-cols-2 gap-2 max-h-[380px] overflow-y-auto scroll-thin pr-1">
+              ${list.map(c => `
+                <div class="rounded-xl p-2.5 border ${c.rested ? 'opacity-70 bg-stone-800/80 border-stone-600' : 'bg-rose-950/45 border-rose-400/40'} text-xs">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="flex items-center gap-1.5 min-w-0">
+                      <span class="text-2xl leading-none shrink-0">${c.icon || '👤'}</span>
+                      <strong class="text-amber-100 truncate">${c.name || ''}</strong>
+                    </span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-700 text-white font-black shrink-0">+${c.traffic || 0}</span>
+                  </div>
+                  <div class="flex items-center justify-between text-[10px] mt-1.5 ${c.rested ? 'text-stone-400' : 'text-emerald-200/90'}">
+                    <span>${c.rested ? '休息中' : '就绪'}</span>
+                    <span>饱腹 ${c.satiety || 0} · 💰${c.gold ?? 0}</span>
+                  </div>
+                  ${c.effect && c.effect !== '无。' ? `<div class="text-[11px] text-slate-100/90 mt-1 leading-snug">${fmtText(c.effect)}</div>` : ''}
+                  ${c.flavorText ? fmtFlavor(c.flavorText) : ''}
+                </div>
+              `).join('')}
+            </div>`
+          : `<div class="p-6 text-center rounded-xl border border-dashed border-stone-600 text-xs text-stone-400">敌方尚未获得任何顾客</div>`}
+      `);
+    }
+
+    function openDiscardModal(side = 'player') {
+      const list = side === 'enemy' ? state.enemyDiscard : state.discard;
+      const ordered = list.slice().reverse();
+      const renderCard = (c) => {
+        if (!c) return '';
+        if (c.kind === 'ability') {
+          return `<div class="rounded-xl p-2.5 bg-teal-950/60 border border-teal-400/40 text-xs">
+            <div class="flex items-center justify-between gap-1">
+              <strong class="text-teal-100 truncate">${c.icon || '✨'} ${c.name || ''}</strong>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-900 text-sky-200 font-bold shrink-0">⚡${c.cost || 0}</span>
+            </div>
+            <div class="text-[10px] text-teal-200/80 mt-0.5">能力卡</div>
+            <div class="text-[11px] text-slate-100/90 mt-1 leading-snug">${fmtText(c.effect || '无。')}</div>
+          </div>`;
+        }
+        const costLabel = c.costType === 'discard' ? '弃1牌' : `⚡${c.cost || 0}`;
+        const base = c.baseVal ?? 0;
+        const bonus = c.cookBonus ?? 0;
+        return `<div class="rounded-xl p-2.5 ${c.isLoot ? 'bg-rose-950/55 border-rose-400/45' : 'bg-amber-950/45 border-amber-300/35'} border text-xs">
+          <div class="flex items-center justify-between gap-1">
+            <strong class="text-amber-100 truncate">${c.icon || '🍲'} ${c.name || ''}</strong>
+            <span class="text-[10px] px-1.5 py-0.5 rounded ${c.isLoot ? 'bg-rose-800 text-rose-100' : 'bg-amber-500/25 text-amber-200'} font-bold shrink-0">${costLabel}</span>
+          </div>
+          <div class="text-[10px] text-amber-200/85 mt-0.5">${c.flavor ? `${c.flavor} · ` : ''}美味 <strong>${base}+${bonus}</strong>${c.isLoot ? ' · 战利品' : ''}</div>
+          <div class="text-[11px] text-slate-100/90 mt-1 leading-snug">${fmtText(c.effect || '无。')}</div>
+        </div>`;
+      };
+      openModal(`
+        <div class="flex items-center justify-between pr-8 mb-2.5">
+          <h3 class="text-base font-bold text-amber-200">🗑️ 弃牌堆（含已给顾客吃掉的牌）</h3>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 mb-3 bg-slate-950/70 p-1 rounded-xl border border-amber-300/25">
+          <button id="disc-tab-player" class="rounded-lg py-1.5 text-xs font-bold ${side === 'player' ? 'bg-emerald-600 text-white' : 'text-amber-100/75 hover:bg-stone-800'}">我方弃牌堆 (${state.discard.length})</button>
+          <button id="disc-tab-enemy" class="rounded-lg py-1.5 text-xs font-bold ${side === 'enemy' ? 'bg-rose-600 text-white' : 'text-amber-100/75 hover:bg-stone-800'}">敌方弃牌堆 (${state.enemyDiscard.length})</button>
+        </div>
+        <div class="text-[10px] text-amber-100/60 mb-2">按最新弃置/使用顺序排列</div>
+        ${ordered.length
+          ? `<div class="grid grid-cols-2 gap-2 max-h-[380px] overflow-y-auto scroll-thin pr-1">${ordered.map(renderCard).join('')}</div>`
+          : `<div class="p-6 text-center rounded-xl border border-dashed border-stone-600 text-xs text-stone-400">${side === 'enemy' ? '敌方' : '我方'}弃牌堆为空</div>`}
+      `);
+      document.getElementById('disc-tab-player').addEventListener('click', () => { SFX.click(); openDiscardModal('player'); });
+      document.getElementById('disc-tab-enemy').addEventListener('click', () => { SFX.click(); openDiscardModal('enemy'); });
+    }
+
     function openLogModal() {
       openModal(`
         <h3 class="text-lg font-bold text-amber-200 mb-2">📜 战报</h3>
@@ -2567,8 +2854,12 @@
       document.getElementById('enemy-hand-count').textContent = state.enemyHand.length;
       document.getElementById('enemy-stamina').textContent = state.enemyStamina;
       document.getElementById('enemy-owned-count').textContent = state.enemyOwnedCustomers.length;
+      document.getElementById('enemy-discard-count').textContent = state.enemyDiscard.length;
       document.getElementById('enemy-last-action').textContent = state.enemyLastAction;
-      document.getElementById('hall-aura-badge').classList.toggle('hidden', !hasVagabond());
+      const halvedBadge = document.getElementById('hall-aura-badge');
+      const showHalved = hasVagabond() || isHallHalvedForPlayer();
+      halvedBadge.classList.toggle('hidden', !showHalved);
+      halvedBadge.textContent = hasVagabond() ? '⚠️减半' : '⚠️本回合大厅减半';
       document.getElementById('deck-customer-count').textContent = state.customerDeck.length;
 
       // Enemy face-down card backs fan
@@ -2768,11 +3059,23 @@
         }));
       }
 
-      // Owned
+      // Owned (enlarged readable customer cards)
       const po = document.getElementById('panel-owned');
       po.innerHTML = state.ownedCustomers.length
-        ? state.ownedCustomers.map(c => `<button data-rest-cus="${c.uid}" class="px-2 py-1 rounded-lg text-[11px] border ${c.rested ? 'opacity-50 bg-stone-800 border-stone-600' : 'bg-emerald-950/60 border-emerald-400/40 text-emerald-100'}">${c.icon} +${c.traffic}</button>`).join('')
-        : '<span class="text-xs text-stone-500 py-2">尚无顾客</span>';
+        ? state.ownedCustomers.map(c => `
+          <button data-rest-cus="${c.uid}" class="rounded-xl p-2 text-left border transition flex flex-col gap-1 ${c.rested ? 'opacity-60 bg-stone-800/85 border-stone-600 text-stone-200' : 'bg-gradient-to-br from-emerald-950/85 to-slate-900/90 border-emerald-400/55 hover:border-amber-300 text-emerald-50 shadow-md'}">
+            <div class="w-full flex items-center justify-between gap-1">
+              <span class="text-2xl leading-none">${c.icon}</span>
+              <span class="text-[11px] font-black px-1.5 py-0.5 rounded bg-emerald-600 text-white">+${c.traffic}</span>
+            </div>
+            <div class="text-xs font-bold truncate">${c.name}</div>
+            <div class="flex items-center justify-between text-[10px] ${c.rested ? 'text-stone-400' : 'text-emerald-200/90'}">
+              <span>${c.rested ? '休息中' : '就绪 · +1⚡'}</span>
+              ${c.restSkill ? '<span class="px-1 rounded bg-amber-500/25 text-amber-200 font-bold">✨技能</span>' : ''}
+            </div>
+          </button>
+        `).join('')
+        : '<div class="col-span-full text-center text-xs text-stone-500 py-4">尚无顾客</div>';
       po.querySelectorAll('[data-rest-cus]').forEach(b => b.addEventListener('click', () => {
         const c = state.ownedCustomers.find(x => x.uid === b.dataset.restCus);
         if (!c) return;
@@ -2845,7 +3148,14 @@
             if (state.selectedHandIds.includes(uid)) state.selectedHandIds = state.selectedHandIds.filter(id => id !== uid);
             else state.selectedHandIds.push(uid);
           }
-          showCardDetail(card);
+          if (state.selectedHandIds.includes(uid)) {
+            showCardDetail(card);
+          } else if (state.selectedHandIds.length > 0) {
+            const lastCard = state.hand.find(x => x.uid === state.selectedHandIds[state.selectedHandIds.length - 1]);
+            showCardDetail(lastCard);
+          } else {
+            state.detailStripHtml = '';
+          }
           if (state.isScriptedTut && state.tutorialActive) {
             if (state.coachIdx === 0 && uid === 'tut_t1') state.coachIdx = 1;
             else if (state.coachIdx === 3 && uid === 'tut_t2') state.coachIdx = 4;
@@ -2867,6 +3177,9 @@
     document.getElementById('btn-orient-landscape').addEventListener('click', () => { SFX.click(); setOrientation('landscape'); });
     document.getElementById('btn-orient-portrait').addEventListener('click', () => { SFX.click(); setOrientation('portrait'); });
     document.getElementById('btn-hud-orient').addEventListener('click', () => { SFX.click(); setOrientation(orientation === 'portrait' ? 'landscape' : 'portrait'); });
+    document.getElementById('btn-open-discard').addEventListener('click', () => { SFX.click(); openDiscardModal('player'); });
+    document.getElementById('btn-open-enemy-owned').addEventListener('click', () => { SFX.click(); openEnemyOwnedModal(); });
+    document.getElementById('btn-open-enemy-discard').addEventListener('click', () => { SFX.click(); openDiscardModal('enemy'); });
     document.getElementById('btn-open-log').addEventListener('click', openLogModal);
     document.getElementById('btn-enemy-info').addEventListener('click', () => openEnemyIntroModal(state.enemy));
     document.getElementById('modal-close').addEventListener('click', closeModal);
@@ -2933,7 +3246,15 @@
           state.selectedHandIds = state.selectedHandIds.filter(id => state.hand.find(x => x.uid === id)?.kind === 'ingredient');
           state.selectedHandIds = state.selectedHandIds.includes(c.uid) ? state.selectedHandIds.filter(id => id !== c.uid) : [...state.selectedHandIds, c.uid];
         }
-        showCardDetail(c); render(); return;
+        if (state.selectedHandIds.includes(c.uid)) {
+          showCardDetail(c);
+        } else if (state.selectedHandIds.length > 0) {
+          const lastCard = state.hand.find(x => x.uid === state.selectedHandIds[state.selectedHandIds.length - 1]);
+          showCardDetail(lastCard);
+        } else {
+          state.detailStripHtml = '';
+        }
+        render(); return;
       }
       if (k === 'arrowright' || k === 'arrowleft') {
         if (!state.hall.length) return;
