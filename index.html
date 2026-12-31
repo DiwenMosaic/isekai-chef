@@ -3,562 +3,58 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>异世界特级厨师 — 奇幻卡牌料理 Demo</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <style>
-    :root {
-      --dl-bg-deep: #090d1a;
-      --dl-cyan: #22d3ee;
-      --dl-gold: #f5b942;
-      --dl-crimson: #f43f5e;
-      --dl-emerald: #10b981;
-      --text-cream: #f8fafc;
-    }
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      color: var(--text-cream);
-      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-      background: #04070f;
-    }
-    #viewport-root {
-      position: fixed;
-      inset: 0;
-      overflow: hidden;
-      background: radial-gradient(ellipse at 50% 50%, #0d152a 0%, #04070f 75%);
-    }
-    #game-stage {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      width: 960px;
-      height: 640px;
-      transform-origin: center center;
-      transform: translate(-50%, -50%) scale(1);
-      overflow: hidden;
-      background:
-        radial-gradient(ellipse at 50% 48%, rgba(34,211,238,0.13) 0%, rgba(15,23,42,0.0) 58%),
-        radial-gradient(ellipse at 50% 0%, rgba(244,63,94,0.18) 0%, transparent 45%),
-        radial-gradient(ellipse at 50% 100%, rgba(16,185,129,0.16) 0%, transparent 45%),
-        linear-gradient(rgba(34,211,238,0.05) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(34,211,238,0.05) 1px, transparent 1px),
-        linear-gradient(180deg, #070a14 0%, #0d1428 48%, #070b16 100%);
-      background-size: auto, auto, auto, 34px 34px, 34px 34px, auto;
-      box-shadow: 0 0 60px rgba(0,0,0,0.85), 0 0 0 1px rgba(56,189,248,0.28);
-    }
-    #game-stage.mode-portrait {
-      width: 420px;
-      height: 760px;
-    }
-    /* Portrait-specific locked compact layout so mobile portrait plays great */
-    #game-stage.mode-portrait #home-screen { padding: 12px; }
-    #game-stage.mode-portrait #home-card { padding: 14px; }
-    #game-stage.mode-portrait #home-hero { flex-direction: column; align-items: stretch; gap: 10px; padding-bottom: 12px; }
-    #game-stage.mode-portrait #home-title { font-size: 24px; }
-    #game-stage.mode-portrait #home-enemy-grid { grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 6px; max-height: 315px; overflow-y: auto; }
-    #game-stage.mode-portrait .home-enemy-card { flex-direction: row; align-items: center; padding: 7px 10px; gap: 8px; }
-    #game-stage.mode-portrait .home-enemy-desc { display: none; }
-    #game-stage.mode-portrait .home-enemy-skill { margin-top: 2px; }
-    #game-stage.mode-portrait #hud-progress-wrap { display: none; }
-    #game-stage.mode-portrait #hud-enemy-name { max-width: 72px; }
-    #game-stage.mode-portrait #hall-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-    #game-stage.mode-portrait #panel-owned { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 150px; }
-    #game-stage.mode-portrait #enemy-last-action { max-width: 240px; }
-    #game-stage.mode-portrait #enemy-cookware-row { width: 100%; justify-content: flex-start; }
-    #game-stage.mode-portrait #detail-strip { bottom: 206px; left: 8px; right: 8px; }
-    #game-stage.mode-portrait #player-dock-actions .kbd-hint { display: none; }
-    #game-stage.mode-portrait .tcg-card { width: 82px; min-height: 116px; }
-    #game-stage.mode-portrait .tcg-art { height: 46px; font-size: 24px; }
-    #game-stage.mode-portrait #hand-row { height: 132px; gap: 6px; }
-    #game-stage.mode-portrait #poke-banner { width: 392px; padding: 10px 12px; }
-    #game-stage.mode-portrait #tut-bubble { max-width: 260px; font-size: 11px; padding: 8px 10px; }
-    #game-stage.mode-portrait .vn-box { width: 392px; padding: 16px 12px 12px; }
-    #game-stage.mode-portrait .vn-portrait { width: 46px; height: 46px; font-size: 24px; }
-    #game-stage.mode-portrait #vn-text { font-size: 13px; }
-    #game-stage.mode-portrait #modal-overlay > div { max-height: 670px; padding: 14px; }
-    .orient-btn {
-      transition: all 0.14s ease;
-    }
-    .orient-btn.active {
-      background: linear-gradient(180deg, rgba(245,185,66,0.92), rgba(217,119,6,0.92));
-      color: #1c1917;
-      border-color: #fde68a;
-      box-shadow: 0 0 12px rgba(245,185,66,0.45);
-    }
-    button, [data-hand-id], [data-hall-id], [data-res-id], [data-cw-id], [data-ecw-id], [data-pick], [data-cpick], [data-select-mon], [data-jump-stage] {
-      touch-action: manipulation;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-    }
-
-    /* Slanted Duel Links-style panels */
-    .brass-panel {
-      background: linear-gradient(180deg, rgba(16,24,48,0.92), rgba(10,15,31,0.96));
-      border: 1px solid rgba(56,189,248,0.32);
-      box-shadow: 0 8px 26px rgba(0,0,0,0.5), inset 0 1px 0 rgba(125,211,252,0.14);
-    }
-    .dl-enemy-panel {
-      background: linear-gradient(135deg, rgba(76,12,32,0.72) 0%, rgba(17,24,47,0.95) 60%);
-      border: 1px solid rgba(244,63,94,0.45);
-      box-shadow: 0 6px 20px rgba(244,63,94,0.16), inset 0 1px 0 rgba(251,113,133,0.22);
-    }
-    .dl-player-panel {
-      background: linear-gradient(180deg, rgba(10,25,41,0.92) 0%, rgba(7,14,27,0.98) 100%);
-      border: 1px solid rgba(16,185,129,0.4);
-      box-shadow: 0 -6px 24px rgba(16,185,129,0.14), inset 0 1px 0 rgba(52,211,153,0.22);
-    }
-
-    /* Duel Links LP-style numeric counter */
-    .lp-box {
-      transform: skewX(-10deg);
-      padding: 2px 10px;
-      border-radius: 5px;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: 0.5px;
-      box-shadow: 0 0 12px rgba(0,0,0,0.45);
-    }
-    .lp-box > span { display: inline-block; transform: skewX(10deg); }
-    .lp-player {
-      background: linear-gradient(90deg, rgba(6,78,59,0.92), rgba(16,185,129,0.85));
-      border: 1px solid #6ee7b7;
-      color: #ecfdf5;
-    }
-    .lp-enemy {
-      background: linear-gradient(90deg, rgba(225,29,72,0.85), rgba(136,19,55,0.92));
-      border: 1px solid #fda4af;
-      color: #fff1f2;
-    }
-
-    /* Mini face-down enemy card backs */
-    .dl-cardback {
-      width: 14px;
-      height: 20px;
-      border-radius: 2px;
-      background: linear-gradient(145deg, #7c2d12 0%, #3b170b 55%, #1e0b05 100%);
-      border: 1px solid #fbbf24;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(251,191,36,0.25);
-      margin-left: -6px;
-      display: inline-block;
-    }
-    .dl-cardback:first-child { margin-left: 0; }
-
-    /* Trading Card Styles (Hand) */
-    .tcg-card {
-      width: 98px;
-      min-height: 124px;
-      shrink: 0;
-      border-radius: 8px;
-      padding: 4px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      position: relative;
-      transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.16s ease, border-color 0.16s ease;
-      box-shadow: 0 6px 14px rgba(0,0,0,0.65);
-    }
-    .tcg-card:hover {
-      transform: translateY(-6px) scale(1.03);
-      z-index: 10;
-    }
-    .tcg-card.selected {
-      transform: translateY(-12px) scale(1.06);
-      z-index: 20;
-      border-color: #fde047 !important;
-      box-shadow: 0 0 0 2px rgba(253,224,71,0.85), 0 0 22px rgba(250,204,21,0.55), 0 12px 24px rgba(0,0,0,0.75);
-    }
-    .tcg-ing {
-      background: linear-gradient(155deg, #d8a657 0%, #8f6025 50%, #5c3b15 100%);
-      border: 2px solid #f2cf83;
-      color: #1f1408;
-    }
-    .tcg-loot {
-      background: linear-gradient(155deg, #e11d48 0%, #9f1239 50%, #4c0519 100%);
-      border: 2px solid #fda4af;
-      color: #fff1f2;
-    }
-    .tcg-ability {
-      background: linear-gradient(155deg, #0d9488 0%, #0f766e 52%, #083344 100%);
-      border: 2px solid #5eead4;
-      color: #f0fdfa;
-    }
-    .tcg-name {
-      font-size: 10px;
-      font-weight: 800;
-      line-height: 1.1;
-      padding: 2px 3px;
-      border-radius: 3px;
-      background: rgba(255,255,255,0.82);
-      color: #171717;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      text-align: center;
-      border: 1px solid rgba(0,0,0,0.2);
-    }
-    .tcg-art {
-      height: 54px;
-      margin: 3px 0;
-      border-radius: 4px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 28px;
-      position: relative;
-      border: 1.5px solid rgba(0,0,0,0.45);
-      box-shadow: inset 0 0 12px rgba(0,0,0,0.45);
-      background: radial-gradient(circle at 50% 42%, rgba(255,255,255,0.28), rgba(15,23,42,0.82));
-    }
-    .tcg-stats {
-      background: rgba(15,23,42,0.86);
-      color: #fde68a;
-      border: 1px solid rgba(251,191,36,0.45);
-      border-radius: 3px;
-      padding: 2px 4px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 10px;
-      font-weight: 800;
-    }
-    .tcg-orb {
-      width: 17px;
-      height: 17px;
-      border-radius: 999px;
-      font-size: 9px;
-      font-weight: 900;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border: 1px solid rgba(255,255,255,0.7);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.6);
-      position: absolute;
-      top: 2px;
-      right: 2px;
-    }
-    .tcg-cost {
-      position: absolute;
-      top: 2px;
-      left: 2px;
-      padding: 0 4px;
-      border-radius: 999px;
-      font-size: 9px;
-      font-weight: 900;
-      border: 1px solid rgba(255,255,255,0.6);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.6);
-    }
-
-    /* Field Zones (Cookware & Customers) */
-    .cus-tile {
-      background: linear-gradient(180deg, rgba(252,248,236,0.96) 0%, rgba(226,212,182,0.96) 100%);
-      color: #1e293b;
-      border: 2px solid #94a3b8;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.38);
-      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
-    }
-    .cus-tile:hover { border-color: #38bdf8; transform: translateY(-2px); }
-    .cus-tile.selected {
-      border-color: #22d3ee;
-      box-shadow: 0 0 0 2px rgba(34,211,238,0.8), 0 0 16px rgba(34,211,238,0.45);
-      transform: translateY(-3px);
-    }
-    .cus-tile.hazarded {
-      background: linear-gradient(180deg, #ede9fe 0%, #c4b5fd 100%);
-      border-color: #9333ea;
-    }
-    .cus-tile.is-feeding {
-      border-color: #f59e0b;
-      box-shadow: 0 0 12px rgba(245,158,11,0.55);
-    }
-    .cus-tile.is-full {
-      opacity: 0.68;
-      border-color: #e11d48;
-    }
-
-    .cw-tile {
-      background: linear-gradient(180deg, rgba(15,23,42,0.9), rgba(9,13,26,0.96));
-      border: 1.5px solid rgba(56,189,248,0.38);
-      box-shadow: inset 0 0 12px rgba(34,211,238,0.08);
-      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
-    }
-    .cw-tile:hover { border-color: #38bdf8; transform: translateY(-1px); }
-    .cw-tile.has-dish {
-      background: linear-gradient(180deg, rgba(6,78,59,0.72), rgba(6,44,34,0.95));
-      border-color: #34d399;
-      animation: dishGlow 1.7s ease-in-out infinite;
-    }
-    @keyframes dishGlow {
-      0%, 100% { box-shadow: 0 0 10px rgba(52,211,153,0.5), inset 0 0 10px rgba(52,211,153,0.2); }
-      50% { box-shadow: 0 0 22px rgba(52,211,153,0.95), inset 0 0 16px rgba(52,211,153,0.38); }
-    }
-    .cw-tile.is-frozen {
-      border-color: #38bdf8;
-      background: rgba(12,74,110,0.58);
-      box-shadow: inset 0 0 14px rgba(56,189,248,0.35);
-    }
-    .cw-tile.is-rested {
-      opacity: 0.55;
-      filter: grayscale(0.4);
-    }
-    .monster-card {
-      background: linear-gradient(160deg, #4c0519 0%, #180a16 100%);
-      color: #ffe4e6;
-      border: 2px solid #f43f5e;
-      box-shadow: 0 0 14px rgba(244,63,94,0.2);
-    }
-
-    /* Satiety Circles */
-    .sat-dots { display: inline-flex; align-items: center; gap: 3px; }
-    .sat-dot {
-      width: 10px; height: 10px; border-radius: 999px;
-      border: 2px solid #64748b;
-      background: rgba(255,255,255,0.8);
-      display: inline-block;
-    }
-    .sat-dot.filled {
-      border-color: #ea580c;
-      background: linear-gradient(135deg, #fb923c, #c2410c);
-      box-shadow: 0 0 5px rgba(234,88,12,0.55);
-    }
-    .sat-dot.full {
-      border-color: #be123c;
-      background: linear-gradient(135deg, #fb7185, #9f1239);
-    }
-
-    /* Duel Turn Flash Banner */
-    #duel-flash {
-      pointer-events: none;
-      position: absolute;
-      inset: 0;
-      z-index: 60;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      opacity: 0;
-      transition: opacity 0.2s ease;
-    }
-    #duel-flash.show { opacity: 1; }
-    .duel-flash-bar {
-      width: 100%;
-      padding: 14px 20px;
-      text-align: center;
-      font-weight: 900;
-      letter-spacing: 3px;
-      font-size: 1.5rem;
-      transform: skewY(-2deg);
-      box-shadow: 0 0 36px rgba(0,0,0,0.8);
-    }
-
-    .flavor-鲜 { background: #2563eb; color: #eff6ff; }
-    .flavor-甜 { background: #db2777; color: #fdf2f8; }
-    .flavor-辣 { background: #dc2626; color: #fef2f2; }
-    .flavor-咸 { background: #d97706; color: #fffbeb; }
-    .flavor-酸 { background: #16a34a; color: #f0fdf4; }
-
-    .btn-gold {
-      background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
-      color: #1c1917; font-weight: 800; border: 1px solid #fef08a;
-      box-shadow: 0 0 12px rgba(234,179,8,0.32);
-    }
-    .btn-gold:disabled, .btn-emerald:disabled, .btn-crimson:disabled, .btn-slate:disabled {
-      opacity: 0.4; cursor: not-allowed; filter: grayscale(0.4); box-shadow: none;
-    }
-    .btn-emerald {
-      background: linear-gradient(180deg, #34d399 0%, #059669 100%);
-      color: #ecfdf5; font-weight: 800; border: 1px solid #6ee7b7;
-      box-shadow: 0 0 12px rgba(16,185,129,0.3);
-    }
-    .btn-crimson {
-      background: linear-gradient(180deg, #fb7185 0%, #be123c 100%);
-      color: #fff1f2; font-weight: 800; border: 1px solid #fda4af;
-      box-shadow: 0 0 12px rgba(225,29,72,0.3);
-    }
-    .btn-slate {
-      background: rgba(56,189,248,0.12);
-      color: #e0f2fe;
-      border: 1px solid rgba(56,189,248,0.34);
-    }
-    .parchment-card {
-      background: linear-gradient(160deg, #fbf4e4 0%, #efe2c4 100%);
-      color: #1e293b; border: 2px solid #f5b942;
-    }
-    .scroll-thin { -webkit-overflow-scrolling: touch; }
-    .scroll-thin::-webkit-scrollbar { height: 5px; width: 5px; }
-    .scroll-thin::-webkit-scrollbar-thumb { background: rgba(56,189,248,0.45); border-radius: 999px; }
-    .safe-bottom { padding-bottom: max(0.6rem, env(safe-area-inset-bottom)); }
-    .kbd-hint {
-      display: inline-block; font-size: 9px; font-weight: 800;
-      padding: 0 4px; border-radius: 3px;
-      background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.28);
-      margin-left: 3px;
-    }
-    /* Fixed 960x640 stage keeps layout, card sizes, and key hints locked on all devices */
-    @keyframes floatToast {
-      0% { opacity: 0; transform: translateY(8px); }
-      15% { opacity: 1; transform: translateY(0); }
-      85% { opacity: 1; transform: translateY(0); }
-      100% { opacity: 0; transform: translateY(-6px); }
-    }
-    .toast-anim { animation: floatToast 2.5s ease forwards; }
-
-    /* Pokémon-style enemy action dialog box */
-    #poke-banner {
-      position: absolute;
-      left: 50%;
-      bottom: 14px;
-      transform: translateX(-50%);
-      z-index: 65;
-      width: 520px;
-      background: linear-gradient(180deg, #0f172a 0%, #020617 100%);
-      border: 3px solid #f8fafc;
-      box-shadow: 0 0 0 3px #1e293b, 0 12px 32px rgba(0,0,0,0.8);
-      border-radius: 12px;
-      padding: 12px 16px;
-      color: #f8fafc;
-      display: none;
-    }
-    #poke-banner.show { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .poke-caret {
-      width: 0; height: 0;
-      border-left: 6px solid transparent;
-      border-right: 6px solid transparent;
-      border-top: 8px solid #fbbf24;
-      animation: caretBounce 0.7s infinite alternate;
-      shrink: 0;
-    }
-    @keyframes caretBounce {
-      from { transform: translateY(0); }
-      to { transform: translateY(4px); }
-    }
-
-    /* Hearthstone-style Spotlight Coach Mask & Floating Bubble */
-    #tut-mask {
-      position: absolute;
-      inset: 0;
-      background: rgba(4, 7, 16, 0.72);
-      z-index: 70;
-      pointer-events: auto;
-      display: none;
-    }
-    #tut-mask.show { display: block; }
-    .tut-spotlight-target {
-      position: relative !important;
-      z-index: 80 !important;
-      pointer-events: auto !important;
-      box-shadow: 0 0 0 4px #fde047, 0 0 28px rgba(250, 204, 21, 0.95) !important;
-      animation: spotPulse 1.2s ease-in-out infinite !important;
-    }
-    @keyframes spotPulse {
-      0%, 100% { filter: brightness(1.06); }
-      50% { filter: brightness(1.22); }
-    }
-    #tut-bubble {
-      position: absolute;
-      z-index: 90;
-      max-width: 290px;
-      background: linear-gradient(180deg, #fef9c3 0%, #fde047 100%);
-      color: #1c1917;
-      border: 2px solid #92400e;
-      border-radius: 12px;
-      padding: 9px 12px;
-      font-size: 12px;
-      font-weight: 800;
-      line-height: 1.4;
-      box-shadow: 0 10px 26px rgba(0,0,0,0.65);
-      pointer-events: none;
-      display: none;
-    }
-    #tut-bubble.show { display: block; }
-    #tut-skip-float {
-      position: absolute;
-      top: 10px;
-      right: 12px;
-      z-index: 95;
-      display: none;
-    }
-    #tut-skip-float.show { display: inline-flex; }
-
-    /* Visual Novel / AVG Dialogue Window for Tutorial */
-    #vn-overlay {
-      position: absolute;
-      inset: 0;
-      z-index: 110;
-      background: linear-gradient(180deg, rgba(6, 10, 22, 0.35) 0%, rgba(6, 10, 22, 0.78) 100%);
-      display: none;
-      flex-direction: column;
-      justify-content: flex-end;
-      align-items: center;
-      padding: 14px 16px 18px;
-      cursor: pointer;
-    }
-    #vn-overlay.show { display: flex; }
-    #vn-overlay.vn-top {
-      justify-content: flex-start;
-      padding-top: 18px;
-      background: linear-gradient(0deg, rgba(6, 10, 22, 0.35) 0%, rgba(6, 10, 22, 0.78) 100%);
-    }
-    .vn-box {
-      z-index: 130;
-      width: 680px;
-      background: linear-gradient(180deg, rgba(15, 23, 42, 0.96) 0%, rgba(7, 11, 22, 0.98) 100%);
-      border: 2px solid #fbbf24;
-      border-radius: 16px;
-      padding: 18px 18px 14px;
-      box-shadow: 0 0 0 2px rgba(15,23,42,0.9), 0 18px 42px rgba(0,0,0,0.85);
-      position: relative;
-    }
-    .vn-plate {
-      position: absolute;
-      top: -15px;
-      padding: 3px 12px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 900;
-      letter-spacing: 0.5px;
-      border: 1.5px solid #fde047;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.5);
-    }
-    .vn-plate.enemy { left: 16px; background: linear-gradient(90deg, #9f1239, #e11d48); color: #fff1f2; }
-    .vn-plate.player { right: 16px; background: linear-gradient(90deg, #065f46, #10b981); color: #ecfdf5; }
-    .vn-portrait {
-      width: 58px;
-      height: 58px;
-      border-radius: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 32px;
-      shrink: 0;
-      box-shadow: 0 6px 16px rgba(0,0,0,0.55);
-    }
-    .vn-portrait.enemy { background: linear-gradient(145deg, #881337, #1e1b4b); border: 2px solid #fda4af; }
-    .vn-portrait.player { background: linear-gradient(145deg, #065f46, #0f172a); border: 2px solid #6ee7b7; }
-
-    .vn-highlight {
-      position: relative !important;
-      z-index: 120 !important;
-      box-shadow: 0 0 0 4px #fde047, 0 0 32px rgba(250, 204, 21, 0.95) !important;
-      animation: spotPulse 1.2s ease-in-out infinite !important;
-      pointer-events: none !important;
-    }
-  </style>
+  <title>异世界特级厨师 — 奇幻卡牌料理</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍳</text></svg>" />
+  <link rel="stylesheet" href="css/utilities.css" />
+  <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
 <div id="viewport-root">
 <div id="game-stage">
-  <div id="toast-root" class="absolute top-2.5 right-3 z-[160] flex flex-col gap-1.5 pointer-events-none max-w-[270px]"></div>
-        <div id="vn-overlay">
+  <div id="toast-root" class="absolute top-10 right-3 z-[160] flex flex-col gap-1.5 pointer-events-none max-w-[270px]"></div>
+
+  <!-- Hearthstone Hover / Long-Press Magnified Card Preview -->
+  <div id="hs-preview-card" class="hs-preview-layer" aria-hidden="true"></div>
+
+  <!-- Hearthstone Drag Targeting Arrow Overlay -->
+  <svg id="hs-drag-overlay" class="hs-drag-svg" viewBox="0 0 960 640" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <filter id="hs-arrow-glow" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="4" result="blur" />
+        <feMerge>
+          <feMergeNode in="blur" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+    </defs>
+    <path id="hs-arrow-shadow" class="hs-arrow-shadow" d="" />
+    <path id="hs-arrow-line" class="hs-arrow-line" d="" filter="url(#hs-arrow-glow)" />
+    <g id="hs-arrow-reticle" class="hs-arrow-reticle" transform="translate(-100,-100)">
+      <circle r="19" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="7 5" />
+      <circle r="6" fill="currentColor" />
+      <line x1="-26" y1="0" x2="-11" y2="0" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+      <line x1="11" y1="0" x2="26" y2="0" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+      <line x1="0" y1="-26" x2="0" y2="-11" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+      <line x1="0" y1="11" x2="0" y2="26" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+    </g>
+  </svg>
+
+  <!-- Floating Combat / Gain FX Layer -->
+  <div id="hs-fx-layer" class="absolute inset-0 pointer-events-none z-[140] overflow-hidden"></div>
+
+  <!-- Ability Cast Zone Indicator (shown only while dragging ability card) -->
+  <div id="hs-cast-zone" class="hs-cast-zone">✨ 松手施放能力卡</div>
+
+  <!-- VN Dialogue Overlay -->
+  <div id="vn-overlay">
     <div class="vn-box">
       <div id="vn-plate" class="vn-plate enemy"></div>
       <div id="vn-row" class="flex items-center gap-3.5">
         <div id="vn-avatar" class="vn-portrait enemy"></div>
         <div class="flex-1 min-w-0">
-          <div id="vn-text" class="text-sm sm:text-base text-slate-100 font-medium leading-relaxed"></div>
+          <div id="vn-text" class="text-sm sm:text-base text-amber-50 font-medium leading-relaxed"></div>
           <div class="flex items-center justify-between mt-2.5 text-[11px]">
-            <button id="vn-skip" class="text-slate-400 hover:text-amber-300 underline">跳过对话</button>
+            <button id="vn-skip" class="text-amber-200/70 hover:text-amber-300 underline">跳过对话</button>
             <span class="text-amber-300 font-bold animate-pulse">▼ 点击继续</span>
           </div>
         </div>
@@ -567,37 +63,37 @@
   </div>
   <div id="tut-mask"></div>
   <div id="tut-bubble"></div>
-  <button id="tut-skip-float" class="btn-slate rounded-full px-3 py-1.5 text-[11px] font-bold bg-slate-900/90 border-amber-300/60 text-amber-200">跳过引导</button>
+  <button id="tut-skip-float" class="btn-slate rounded-full px-3 py-1.5 text-[11px] font-bold">跳过引导</button>
   <div id="poke-banner">
     <div class="flex items-center gap-2.5 min-w-0">
       <span id="poke-avatar" class="text-2xl shrink-0"></span>
       <span id="poke-text" class="text-xs sm:text-sm font-bold leading-snug"></span>
     </div>
-    <button id="poke-skip" class="text-[10px] px-2 py-1 rounded bg-slate-800 border border-slate-600 text-amber-300 font-bold shrink-0">跳过</button>
+    <button id="poke-skip" class="text-[10px] px-2 py-1 rounded bg-stone-800 border border-amber-400/50 text-amber-300 font-bold shrink-0">跳过</button>
   </div>
-  <div id="duel-flash"><div id="duel-flash-bar" class="duel-flash-bar bg-gradient-to-r from-transparent via-cyan-600/95 to-transparent text-white border-y-2 border-cyan-300"></div></div>
+  <div id="duel-flash"><div id="duel-flash-bar" class="duel-flash-bar bg-gradient-to-r from-transparent via-amber-700/95 to-transparent text-amber-50 border-y-2 border-amber-300"></div></div>
 
   <!-- HOME SCREEN -->
   <div id="home-screen" class="w-full h-full flex flex-col justify-center items-center p-5">
-    <div id="home-card" class="w-full max-w-[900px] brass-panel rounded-2xl p-6">
-      <div id="home-hero" class="flex flex-row items-center justify-between gap-5 border-b border-amber-200/15 pb-4">
+    <div id="home-card" class="w-full max-w-[900px] tavern-panel rounded-2xl p-6">
+      <div id="home-hero" class="flex flex-row items-center justify-between gap-5 border-b border-amber-300/20 pb-4">
         <div>
-          <span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-semibold mb-1.5">
-            ⚔️ 日式奇幻卡牌料理 · 静态轻量版
+          <span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-300/40 text-amber-200 text-xs font-semibold mb-1.5">
+            🍺 炉石酒馆风 · 奇幻卡牌料理
           </span>
-          <h1 id="home-title" class="text-3xl font-black tracking-wide text-amber-100">异世界特级厨师</h1>
-          <p class="text-amber-100/75 mt-1.5 text-xs max-w-lg leading-relaxed">
-            你与对手使用<strong>完全一致的食材牌堆、厨具与饱腹度规则</strong>同场抢客，率先达到 <strong class="text-amber-300">40 客流量</strong> 即可夺魁。投入锅中<strong>不收额外精力</strong>，仅付食材本身费用；烹饪时再付厨具精力。
+          <h1 id="home-title" class="text-3xl font-black tracking-wide text-amber-100 drop-shadow">异世界特级厨师</h1>
+          <p class="text-amber-50/80 mt-1.5 text-xs max-w-lg leading-relaxed">
+            与对手同桌抢客，率先达到 <strong class="text-amber-300">40 客流量</strong> 夺魁。悬停或长按任意卡牌/顾客查看完整情报；<strong>拖拽</strong>食材入锅或上菜，<strong>拖拽</strong>已出锅菜肴投喂顾客，<strong>松手</strong>即生效！
           </p>
         </div>
         <div class="flex flex-col gap-2 min-w-[230px]">
-          <div class="grid grid-cols-2 gap-1.5 bg-slate-950/70 p-1 rounded-xl border border-amber-300/25">
+          <div class="grid grid-cols-2 gap-1.5 bg-stone-950/60 p-1 rounded-xl border border-amber-300/30">
             <button id="btn-orient-landscape" class="orient-btn rounded-lg py-1.5 text-xs font-bold border border-transparent text-amber-100/80">🖥️ 横屏 3:2</button>
             <button id="btn-orient-portrait" class="orient-btn rounded-lg py-1.5 text-xs font-bold border border-transparent text-amber-100/80">📱 竖屏 9:16</button>
           </div>
           <button id="btn-start-tutorial" class="btn-gold rounded-xl px-4 py-2.5 text-sm">📖 开始挑战（含新手引导）</button>
-          <button id="btn-skip-tutorial" class="btn-slate rounded-xl px-4 py-2 text-xs font-semibold border-amber-300/35">⚡ 跳过新手教程（从第4关开始）</button>
-          <div class="flex items-center justify-between text-xs text-amber-100/65 px-1">
+          <button id="btn-skip-tutorial" class="btn-slate rounded-xl px-4 py-2 text-xs font-semibold">⚡ 跳过新手教程（从第4关开始）</button>
+          <div class="flex items-center justify-between text-xs text-amber-100/75 px-1">
             <button id="btn-home-rules" class="underline hover:text-amber-300">规则/食谱</button>
             <button id="btn-home-sound" class="hover:text-amber-300">🔊 音效：开</button>
           </div>
@@ -607,7 +103,7 @@
       <div class="mt-5">
         <div class="flex items-center justify-between mb-2.5">
           <h2 class="text-sm sm:text-base font-bold text-amber-200">五大强敌（含基础实战关与第3关狩猎教学）</h2>
-          <span class="text-[11px] text-amber-100/50">点击卡片直接开战</span>
+          <span class="text-[11px] text-amber-100/60">点击卡片直接入座开战</span>
         </div>
         <div id="home-enemy-grid" class="grid grid-cols-5 gap-2.5"></div>
       </div>
@@ -616,2672 +112,246 @@
 
   <!-- GAME SCREEN -->
   <div id="game-screen" class="hidden w-full h-full flex flex-col relative">
-    <!-- Top Compact HUD -->
-    <header class="z-30 shrink-0 bg-[#17110f]/95 backdrop-blur border-b border-amber-300/20 px-3 py-1.5">
+    <!-- Top Compact Tavern HUD -->
+    <header class="z-30 shrink-0 hs-topbar px-3 py-1">
       <div class="w-full flex items-center justify-between gap-2">
         <div class="flex items-center gap-1.5 min-w-0">
-          <button id="btn-back-home" class="btn-slate rounded-lg px-2 py-1 text-xs shrink-0">←</button>
-          <span id="hud-stage-badge" class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/35 text-amber-300 text-[11px] font-bold shrink-0">1关</span>
-          <span id="hud-enemy-name" class="font-bold text-xs sm:text-sm text-amber-50 truncate"></span>
-          <span id="hud-turn-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-stone-800 text-stone-300 shrink-0">T1</span>
+          <button id="btn-back-home" class="btn-slate rounded-lg px-2 py-0.5 text-xs shrink-0" title="返回主页">←</button>
+          <span id="hud-stage-badge" class="px-1.5 py-0.5 rounded bg-amber-500/25 border border-amber-300/45 text-amber-200 text-[10px] font-bold shrink-0">1关</span>
+          <span id="hud-enemy-name" class="font-bold text-xs text-amber-50 truncate"></span>
+          <span id="hud-turn-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-stone-900/80 border border-amber-200/25 text-amber-200/90 shrink-0">T1</span>
         </div>
 
-        <div class="flex items-center gap-1.5 sm:gap-2.5 flex-1 justify-center">
-          <div class="lp-box lp-player text-xs sm:text-sm font-black"><span>我 <b id="hud-player-traffic">0</b><small class="opacity-75 font-semibold">/<span class="win-goal-lbl">40</span></small></span></div>
+        <div class="flex items-center gap-1.5 flex-1 justify-center">
+          <div class="lp-box lp-player text-xs font-black"><span>我 <b id="hud-player-traffic">0</b><small class="opacity-80 font-semibold">/<span class="win-goal-lbl">40</span></small></span></div>
           <div id="hud-progress-wrap" class="flex flex-col w-28">
-            <div class="h-2 bg-slate-950 rounded-full overflow-hidden flex border border-cyan-400/35">
-              <div id="bar-player" class="h-full bg-emerald-400 transition-all duration-300" style="width:0%"></div>
+            <div class="h-2 bg-stone-950/90 rounded-full overflow-hidden flex border border-amber-300/45 shadow-inner">
+              <div id="bar-player" class="h-full bg-gradient-to-r from-emerald-500 to-emerald-300 transition-all duration-300" style="width:0%"></div>
               <div class="flex-1"></div>
-              <div id="bar-enemy" class="h-full bg-rose-400 transition-all duration-300" style="width:0%"></div>
+              <div id="bar-enemy" class="h-full bg-gradient-to-l from-rose-500 to-rose-300 transition-all duration-300" style="width:0%"></div>
             </div>
           </div>
-          <span class="text-[10px] font-black text-cyan-300 italic">VS</span>
-          <div class="lp-box lp-enemy text-xs sm:text-sm font-black"><span>敌 <b id="hud-enemy-traffic">0</b><small class="opacity-75 font-semibold">/<span class="win-goal-lbl">40</span></small></span></div>
+          <span class="text-[10px] font-black text-amber-300 italic drop-shadow">VS</span>
+          <div class="lp-box lp-enemy text-xs font-black"><span>敌 <b id="hud-enemy-traffic">0</b><small class="opacity-80 font-semibold">/<span class="win-goal-lbl">40</span></small></span></div>
         </div>
 
         <div class="flex items-center gap-1 shrink-0">
-          <button id="btn-hud-orient" class="btn-slate rounded-lg px-1.5 py-1 text-[10px] font-bold text-amber-200" title="切换横屏/竖屏">横/竖</button>
-          <button id="btn-open-log" class="btn-slate rounded-lg px-2 py-1 text-xs" title="战报">📜</button>
-          <button id="btn-open-rules" class="btn-slate rounded-lg px-2 py-1 text-xs" title="规则">📖</button>
-          <button id="btn-toggle-sound" class="btn-slate rounded-lg px-2 py-1 text-xs" title="音效">🔊</button>
+          <button id="btn-hud-orient" class="btn-slate rounded-lg px-1.5 py-0.5 text-[10px] font-bold text-amber-100" title="切换横屏/竖屏">📱竖屏</button>
+          <button id="btn-open-log" class="btn-slate rounded-lg px-1.5 py-0.5 text-xs" title="战报">📜</button>
+          <button id="btn-open-rules" class="btn-slate rounded-lg px-1.5 py-0.5 text-xs" title="规则">📖</button>
+          <button id="btn-toggle-sound" class="btn-slate rounded-lg px-1.5 py-0.5 text-xs" title="音效">🔊</button>
         </div>
       </div>
     </header>
 
     <!-- Tutorial Strip -->
-    <div id="tutorial-banner" class="hidden bg-amber-900/85 border-b border-amber-400/40 px-3 py-1.5">
+    <div id="tutorial-banner" class="hidden bg-amber-900/90 border-b border-amber-300/50 px-3 py-1">
       <div class="max-w-[1200px] mx-auto flex items-center justify-between gap-2 text-xs text-amber-50">
         <div class="flex items-center gap-1.5 min-w-0">
-          <span id="tut-step-tag" class="px-1.5 py-0.5 rounded bg-amber-400 text-amber-950 font-bold text-[10px] shrink-0">1/4</span>
+          <span id="tut-step-tag" class="px-1.5 py-0.5 rounded bg-amber-300 text-amber-950 font-bold text-[10px] shrink-0">1/4</span>
           <span id="tut-step-text" class="truncate sm:whitespace-normal"></span>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <button id="btn-tut-next" class="px-2 py-0.5 rounded bg-amber-400/25 border border-amber-300/40 text-[11px] font-bold">下一步</button>
-          <button id="btn-tut-dismiss" class="text-[11px] text-amber-200/75 underline">关</button>
+          <button id="btn-tut-next" class="px-2 py-0.5 rounded bg-amber-400/25 border border-amber-300/45 text-[11px] font-bold">下一步</button>
+          <button id="btn-tut-dismiss" class="text-[11px] text-amber-200/80 underline">关</button>
         </div>
       </div>
     </div>
 
-    <main class="flex-1 w-full px-3 py-2 flex flex-col gap-1.5 overflow-hidden relative">
-      <!-- ENEMY DUEL FIELD (Top) -->
-      <section class="dl-enemy-panel rounded-xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2 min-w-0">
-          <button id="btn-enemy-info" class="w-10 h-10 rounded-full bg-gradient-to-br from-rose-700 to-slate-950 border-2 border-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.55)] flex items-center justify-center text-xl shrink-0" title="查看敌人来头与技能"></button>
-          <div class="min-w-0">
+    <main id="hs-board-main" class="flex-1 w-full px-2.5 py-1.5 flex flex-col gap-1.5 overflow-hidden relative">
+      <!-- ENEMY HERO ROW (Hearthstone Opponent Side) -->
+      <section class="hs-enemy-zone rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0">
+        <!-- Left: Enemy Cookware Stations -->
+        <div id="enemy-cookware-row" class="flex items-center gap-1.5 shrink-0"></div>
+
+        <!-- Center: Enemy Oval Hero Portrait + Numeric Stats -->
+        <div class="flex items-center gap-2.5 min-w-0 justify-center">
+          <button id="btn-enemy-info" class="hs-hero-portrait shrink-0" title="悬停或点击查看对手情报"></button>
+          <div class="min-w-0 flex flex-col gap-0.5">
             <div class="flex items-center gap-1.5 flex-wrap text-[11px]">
-              <div class="flex items-center gap-1.5 bg-slate-950/60 px-1.5 py-0.5 rounded border border-rose-400/35">
-                <span id="enemy-cardbacks" class="flex items-center"></span>
-                <span class="text-rose-100 font-black">×<span id="enemy-hand-count">0</span></span>
-              </div>
-              <span class="px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-400/45 text-amber-200 font-bold">⚡<span id="enemy-stamina">0</span></span>
-              <button id="btn-open-enemy-owned" class="px-1.5 py-0.5 rounded bg-emerald-950/85 hover:bg-emerald-900/90 border border-emerald-400/50 text-emerald-200 font-bold cursor-pointer" title="查看敌方已拥有的顾客">👑<span id="enemy-owned-count">0</span></button>
-              <button id="btn-open-enemy-discard" class="px-1.5 py-0.5 rounded bg-slate-900/85 hover:bg-slate-800 border border-rose-300/35 text-rose-200 font-bold cursor-pointer" title="查看敌方弃牌堆">🗑️弃<span id="enemy-discard-count">0</span></button>
-              <span id="hall-aura-badge" class="hidden px-1.5 py-0.5 rounded bg-purple-700 text-purple-50 font-bold">⚠️减半</span>
+              <span class="hs-num-gem hs-gem-stamina" title="敌方精力">⚡<span id="enemy-stamina">0</span></span>
+              <button id="btn-open-enemy-owned" class="hs-num-gem hs-gem-owned hover:brightness-115 cursor-pointer" title="查看敌方已拥有的顾客">👑<span id="enemy-owned-count">0</span></button>
+              <button id="btn-open-enemy-discard" class="hs-num-gem hs-gem-discard hover:brightness-115 cursor-pointer" title="查看敌方弃牌堆">🗑️<span id="enemy-discard-count">0</span></button>
+              <span id="hall-aura-badge" class="hidden px-1.5 py-0.5 rounded-full bg-purple-700 border border-purple-300 text-purple-50 text-[10px] font-bold">⚠️减半</span>
             </div>
-            <div id="enemy-last-action" class="text-[10px] text-rose-100/80 truncate max-w-[230px] sm:max-w-[400px] mt-0.5">等待开局…</div>
+            <div id="enemy-last-action" class="text-[10px] text-amber-100/80 truncate max-w-[260px]">等待开局…</div>
           </div>
         </div>
-        <!-- Enemy 3 compact cookware zones -->
-        <div id="enemy-cookware-row" class="flex items-center gap-1.5"></div>
+
+        <!-- Right: Curved Face-down Enemy Card Backs -->
+        <div class="flex items-center gap-1.5 bg-stone-950/55 px-2 py-1 rounded-xl border border-amber-300/25 shrink-0" title="敌方手牌">
+          <span id="enemy-cardbacks" class="flex items-center"></span>
+          <span class="text-amber-200 text-[11px] font-black">×<span id="enemy-hand-count">0</span></span>
+        </div>
       </section>
 
-      <!-- HALL OF CUSTOMERS (COMPACT TILES) -->
-      <section id="hall-section" class="brass-panel rounded-xl p-2">
-        <div class="flex items-center justify-between gap-2 mb-1.5">
-          <div class="flex items-center gap-2 text-xs font-bold text-amber-200">
+      <!-- CENTER TOP: HALL OF CUSTOMERS (Hearthstone Minion Row) -->
+      <section id="hall-section" class="hs-hall-lane rounded-2xl px-2.5 py-1.5 shrink-0">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <div class="flex items-center gap-2 text-[11px] font-extrabold text-amber-200">
             <span>🍽️ 大厅（牌堆 <span id="deck-customer-count">0</span>）</span>
-            <span class="text-[10px] font-normal text-amber-100/60">点击看详情/上菜</span>
+            <span class="hs-hint-text text-[10px] font-medium text-amber-100/70">悬停/长按看详情 · 拖食材或菜肴上菜</span>
           </div>
           <div class="flex items-center gap-1">
-            <button id="btn-refresh-hall" class="btn-slate rounded-lg px-2 py-0.5 text-[11px]" title="花费1精力重置大厅所有顾客">🔄刷新(1⚡)</button>
-            <button id="btn-reserve-blind" class="btn-slate rounded-lg px-2 py-0.5 text-[11px]">🎴盲约(1⚡)</button>
-            <button id="btn-reserve-selected" class="btn-slate rounded-lg px-2 py-0.5 text-[11px]" disabled>📌预约(1⚡)</button>
+            <button id="btn-refresh-hall" class="btn-slate rounded-lg px-2 py-0.5 text-[10px] font-bold" title="花费1精力重置大厅所有顾客">🔄刷新(1⚡)</button>
+            <button id="btn-reserve-blind" class="btn-slate rounded-lg px-2 py-0.5 text-[10px] font-bold">🎴盲约(1⚡)</button>
+            <button id="btn-reserve-selected" class="btn-slate rounded-lg px-2 py-0.5 text-[10px] font-bold" disabled>📌预约(1⚡)</button>
           </div>
         </div>
         <div id="hall-grid" class="grid grid-cols-6 gap-2"></div>
       </section>
 
-      <!-- COMPACT PLAYER COOKWARE / HUNTING / OWNED / RESERVED -->
-      <section class="brass-panel rounded-xl p-2 flex flex-col gap-2">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-1">
-            <button id="tab-kitchen" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/25 text-amber-200 border border-amber-400/45">🍳 厨具</button>
-            <button id="tab-hunting" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-800 text-stone-300 border border-stone-600/50">🏹 狩猎<span id="hunt-tab-badge" class="ml-1 text-[9px]">🔒</span></button>
-            <button id="tab-owned" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-800 text-stone-300 border border-stone-600/50">👑 已有(<span id="owned-count">0</span>)</button>
-            <button id="tab-reserved" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-800 text-stone-300 border border-stone-600/50">📌 预约(<span id="reserved-count">0</span>/3)</button>
+      <!-- CENTER BOTTOM: PLAYER KITCHEN / BOARD + HEARTHSTONE END TURN DIAL -->
+      <section class="hs-mid-row flex items-stretch gap-2 shrink-0">
+        <div class="hs-kitchen-lane rounded-2xl p-2 flex-1 min-w-0 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-1.5 flex-wrap">
+            <div class="flex items-center gap-1">
+              <button id="tab-kitchen" class="hs-tab active">🍳 厨具</button>
+              <button id="tab-hunting" class="hs-tab">🏹 狩猎<span id="hunt-tab-badge" class="ml-0.5 text-[9px]">🔒</span></button>
+              <button id="tab-owned" class="hs-tab">👑 已有(<span id="owned-count">0</span>)</button>
+              <button id="tab-reserved" class="hs-tab">📌 预约(<span id="reserved-count">0</span>/3)</button>
+            </div>
+            <span id="hs-mid-hint" class="hs-hint-text text-[10px] text-amber-100/65">拖食材入锅 · 点锅烹饪 · 拖菜上菜</span>
           </div>
-          <span class="text-[10px] text-amber-100/55 hidden sm:inline">点厨具查看/投入/烹饪/发动 · 绿光=有佳肴</span>
+
+          <!-- 3 Cookware Stations -->
+          <div id="panel-kitchen" class="grid grid-cols-3 gap-2 flex-1"></div>
+          <!-- Hunting -->
+          <div id="panel-hunting" class="hidden flex-1"></div>
+          <!-- Owned -->
+          <div id="panel-owned" class="hidden grid grid-cols-4 gap-1.5 max-h-[108px] overflow-y-auto scroll-thin pr-0.5"></div>
+          <!-- Reserved -->
+          <div id="panel-reserved" class="hidden grid grid-cols-3 gap-1.5 flex-1"></div>
         </div>
 
-        <!-- Compact 3 Cookware Tiles -->
-        <div id="panel-kitchen" class="grid grid-cols-3 gap-2"></div>
-        <!-- Hunting -->
-        <div id="panel-hunting" class="hidden"></div>
-        <!-- Owned -->
-        <div id="panel-owned" class="hidden grid grid-cols-4 gap-2 max-h-[146px] overflow-y-auto scroll-thin pr-0.5"></div>
-        <!-- Reserved -->
-        <div id="panel-reserved" class="hidden grid grid-cols-3 gap-1.5"></div>
+        <!-- Right Side: Discard Drop Slot + Iconic Round Hearthstone End Turn Button -->
+        <div class="hs-turn-rail flex flex-col items-center justify-between gap-1.5 shrink-0">
+          <button id="hs-discard-drop" class="hs-drop-well hs-drop-discard" title="拖食材到这里弃掉换+2精力，或点击触发">
+            <span class="text-sm leading-none">♻️</span>
+            <span class="text-[10px] font-black leading-tight">弃牌<br/>+2⚡</span>
+          </button>
+
+          <button id="btn-end-turn" class="hs-endturn-dial" title="结束回合 (E)">
+            <span class="hs-endturn-inner">
+              <span id="endturn-label-main" class="text-[12px] font-black leading-tight">结束<br/>回合</span>
+              <span class="kbd-hint kbd-dial">E</span>
+            </span>
+          </button>
+        </div>
       </section>
 
-      <!-- DETAIL STRIP (floats above player dock so toggling never shifts locked stage layout) -->
-      <div id="detail-strip" class="hidden absolute left-3 right-3 bottom-[198px] z-35 brass-panel rounded-xl px-3 py-1.5 text-xs border-amber-400/55 shadow-2xl flex items-center justify-between gap-2">
-        <div id="detail-strip-text" class="text-amber-50/95 leading-snug flex-1 min-w-0"></div>
-        <button id="detail-strip-close" class="text-[11px] text-amber-200 hover:text-amber-100 shrink-0 font-bold">收起</button>
+      <!-- Legacy Detail Strip (kept hidden; Hearthstone hover/long-press card preview replaces it) -->
+      <div id="detail-strip" class="hidden">
+        <div id="detail-strip-text"></div>
+        <button id="detail-strip-close"></button>
       </div>
 
-      <!-- PLAYER DOCK & HAND -->
-      <section class="dl-player-panel rounded-xl p-2 mt-auto shrink-0 flex flex-col gap-1.5">
-        <div class="flex flex-wrap items-center justify-between gap-1.5">
+      <!-- PLAYER DOCK & HEARTHSTONE FANNED HAND -->
+      <section class="hs-player-dock mt-auto shrink-0 flex flex-col gap-1">
+        <div class="flex flex-wrap items-center justify-between gap-1.5 px-1">
           <div class="flex items-center gap-1.5 text-xs">
-            <span class="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 font-bold">⚡<span id="stat-stamina">0</span></span>
-            <span class="px-2 py-1 rounded-lg bg-yellow-500/15 border border-yellow-400/30 text-yellow-200 font-semibold">💰<span id="stat-gold">0</span></span>
-            <span class="px-2 py-1 rounded-lg bg-stone-900/70 border border-stone-700 text-stone-300 text-[11px]">牌<span id="stat-deck">0</span></span>
-            <button id="btn-open-discard" class="px-2 py-1 rounded-lg bg-stone-900/85 hover:bg-stone-800 border border-amber-300/35 text-amber-200 text-[11px] font-bold cursor-pointer" title="查看我方/敌方弃牌堆">🗑️弃<span id="stat-discard">0</span></button>
-            <span id="hunting-status-indicator" class="hidden px-2 py-0.5 rounded bg-rose-900/75 text-rose-200 text-[10px] font-bold">狩猎中</span>
+            <span class="hs-num-gem hs-gem-stamina-lg" title="当前精力">⚡<span id="stat-stamina">0</span></span>
+            <span class="hs-num-gem hs-gem-gold" title="资金">💰<span id="stat-gold">0</span></span>
+            <span class="hs-num-gem hs-gem-deck" title="牌库剩余">🃏<span id="stat-deck">0</span></span>
+            <button id="btn-open-discard" class="hs-num-gem hs-gem-discard hover:brightness-115 cursor-pointer" title="查看我方/敌方弃牌堆">🗑️<span id="stat-discard">0</span></button>
+            <span id="hunting-status-indicator" class="hidden px-2 py-0.5 rounded-full bg-rose-900/90 border border-rose-400/60 text-rose-100 text-[10px] font-bold">🏹狩猎中</span>
           </div>
 
           <div id="player-dock-actions" class="flex flex-wrap items-center gap-1">
-            <button id="btn-act-discard" class="btn-slate touch-btn rounded-lg px-2 py-1 text-[11px] font-semibold" disabled>♻️弃+2⚡<span class="kbd-hint">D</span></button>
-            <button id="btn-act-ability" class="btn-gold touch-btn rounded-lg px-2 py-1 text-[11px]" disabled>✨能力<span class="kbd-hint">A</span></button>
-            <button id="btn-act-stage" class="btn-slate touch-btn rounded-lg px-2 py-1 text-[11px] font-semibold border-amber-300/40" disabled>🍲入锅<span class="kbd-hint">C</span></button>
-            <button id="btn-act-serve" class="btn-emerald touch-btn rounded-lg px-2.5 py-1 text-[11px]" disabled>🛎️上菜<span class="kbd-hint">S</span></button>
-            <button id="btn-end-turn" class="btn-crimson touch-btn rounded-lg px-2.5 py-1 text-[11px]">结束<span class="kbd-hint">E</span>⏭</button>
+            <button id="btn-act-discard" class="btn-slate touch-btn rounded-lg px-2 py-0.5 text-[10px] font-bold" disabled>♻️弃+2⚡<span class="kbd-hint">D</span></button>
+            <button id="btn-act-ability" class="btn-gold touch-btn rounded-lg px-2 py-0.5 text-[10px]" disabled>✨能力<span class="kbd-hint">A</span></button>
+            <button id="btn-act-stage" class="btn-slate touch-btn rounded-lg px-2 py-0.5 text-[10px] font-bold" disabled>🍲入锅<span class="kbd-hint">C</span></button>
+            <button id="btn-act-serve" class="btn-emerald touch-btn rounded-lg px-2.5 py-0.5 text-[10px]" disabled>🛎️上菜<span class="kbd-hint">S</span></button>
           </div>
         </div>
 
-        <div id="hand-row" class="flex gap-2 overflow-x-auto pb-1 pt-2 scroll-thin h-[142px] items-end"></div>
+        <div id="hand-row" class="hs-hand-tray"></div>
       </section>
     </main>
   </div>
 
   <!-- MODAL -->
-  <div id="modal-overlay" class="hidden absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="brass-panel rounded-2xl max-w-lg w-full max-h-[560px] overflow-y-auto scroll-thin p-4 sm:p-5 relative">
-      <button id="modal-close" class="absolute top-3 right-3 w-7 h-7 rounded-full bg-stone-800 hover:bg-stone-700 text-amber-200 flex items-center justify-center text-xs font-bold">✕</button>
+  <div id="modal-overlay" class="hidden absolute inset-0 z-[150] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="tavern-panel rounded-2xl max-w-lg w-full max-h-[560px] overflow-y-auto scroll-thin p-4 sm:p-5 relative">
+      <button id="modal-close" class="absolute top-3 right-3 w-7 h-7 rounded-full bg-stone-800 hover:bg-stone-700 border border-amber-300/40 text-amber-200 flex items-center justify-center text-xs font-bold">✕</button>
       <div id="modal-content"></div>
     </div>
   </div>
 </div>
 </div>
 
-  <script>
-  (() => {
-    'use strict';
-
-    // ==================== AUDIO ====================
-    let soundEnabled = true;
-    let audioCtx = null;
-    function ensureAudio() {
-      if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      }
-      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-    }
-    function playTone(freq, dur = 0.08, type = 'triangle', vol = 0.07, delay = 0) {
-      if (!soundEnabled) return;
-      ensureAudio();
-      if (!audioCtx) return;
-      const now = audioCtx.currentTime + delay;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(vol, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + dur + 0.01);
-    }
-    const SFX = {
-      click: () => playTone(520, 0.04, 'sine', 0.05),
-      coin: () => { playTone(880, 0.07, 'triangle', 0.07); playTone(1174, 0.12, 'triangle', 0.07, 0.06); },
-      cook: () => { playTone(320, 0.09, 'sawtooth', 0.05); playTone(520, 0.12, 'triangle', 0.06, 0.07); playTone(680, 0.16, 'triangle', 0.07, 0.14); },
-      serve: () => { playTone(523, 0.08, 'triangle', 0.07); playTone(659, 0.08, 'triangle', 0.07, 0.07); playTone(784, 0.18, 'triangle', 0.08, 0.14); },
-      poison: () => { playTone(210, 0.16, 'sawtooth', 0.08); playTone(150, 0.25, 'sawtooth', 0.07, 0.1); },
-      hit: () => { playTone(180, 0.08, 'square', 0.07); playTone(120, 0.11, 'sawtooth', 0.06, 0.04); },
-      huntWin: () => { [440, 554, 659, 880].forEach((f, i) => playTone(f, 0.12, 'triangle', 0.08, i * 0.08)); },
-      enemy: () => { playTone(240, 0.11, 'sawtooth', 0.05); playTone(190, 0.15, 'sawtooth', 0.05, 0.09); },
-      win: () => { [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.08, i * 0.1)); },
-      lose: () => { [392, 349, 311, 261].forEach((f, i) => playTone(f, 0.25, 'sawtooth', 0.06, i * 0.13)); }
-    };
-
-    // ==================== DATA ====================
-    const INGREDIENT_TEMPLATES = [
-      { id: 'moon_scallion', name: '月光葱', icon: '🌿', kind: 'ingredient', cost: 0, costType: 'stamina', flavor: '鲜', tags: ['植物', '石蒜科'], baseVal: 0, cookBonus: 1, copyCount: 3, effect: '与**动物**食材烹饪的菜肴美味值+2。', flavorText: '在月色下凝露生长的香葱，是解腥提鲜的常用配料。' },
-      { id: 'fire_ginger', name: '火晶姜', icon: '🫚', kind: 'ingredient', cost: 0, costType: 'stamina', flavor: '辣', tags: ['植物', '姜科'], baseVal: 0, cookBonus: 1, copyCount: 3, effect: '与**动物**食材烹饪的菜肴美味值+2。', flavorText: '火山灰土壤孕育的赤色根茎，辛香扑鼻。' },
-      { id: 'honey_berry', name: '蜜露番茄', icon: '🍅', kind: 'ingredient', cost: 0, costType: 'stamina', flavor: '甜', tags: ['植物', '茄科'], baseVal: 2, cookBonus: 0, copyCount: 3, effect: '无。', flavorText: '既可作蔬菜也可作水果，旅人行军必备。' },
-      { id: 'glow_shroom', name: '荧光茸', icon: '🍄', kind: 'ingredient', cost: 0, costType: 'stamina', flavor: '鲜', tags: ['真菌'], baseVal: 1, cookBonus: 1, copyCount: 3, rawPoisonChance: 0.5, effect: '直接作为食材上菜时，美味值有50%概率变成**毒**（弃掉被上菜的顾客）。', flavorText: '洞窟中散发幽蓝微光的菌子，火候不够会让人产生幻觉。' },
-      { id: 'star_pineapple', name: '星辉菠萝', icon: '🍍', kind: 'ingredient', cost: 1, costType: 'stamina', flavor: '甜', tags: ['植物', '水果'], baseVal: 2, cookBonus: 0, copyCount: 2, freeRawSatiety: true, drawOnServe: 1, effect: '直接作为食材上菜时，不占饱腹度。上菜后抽1张牌。', flavorText: '果肉宛如星屑般甘甜，是宴会常见的开胃圣品。' },
-      { id: 'frost_apple', name: '霜糖苹果', icon: '🍎', kind: 'ingredient', cost: 1, costType: 'stamina', flavor: '甜', tags: ['植物', '水果'], baseVal: 3, cookBonus: 1, copyCount: 2, staminaOnServe: 1, effect: '上菜后获得1精力。', flavorText: '雪山果园结出的脆果，咬下时带着清甜冰霜。' },
-      { id: 'plains_chicken', name: '平原咕咕鸡', icon: '🍗', kind: 'ingredient', cost: 1, costType: 'stamina', flavor: '鲜', tags: ['动物', '雉科'], baseVal: 1, cookBonus: 1, copyCount: 3, effect: '与**石蒜科**或**姜科**食材烹饪的菜肴美味值+2。', flavorText: '王都农庄常见的健步走地禽，肉质紧实。' },
-      { id: 'rock_boar', name: '岩甲野猪', icon: '🥩', kind: 'ingredient', cost: 2, costType: 'stamina', flavor: '鲜', tags: ['动物', '猪科'], baseVal: 0, cookBonus: 2, copyCount: 2, rawPoison: true, effect: '直接上菜或单独烹饪时，美味值变成**毒**。与**植物**烹饪时美味值+2。与**动物**烹饪时美味值+2，上菜后从牌组随机将1张**动物**食材加入手牌。', flavorText: '皮糙肉厚的山林豪猪，搭配得当便是顶级大菜。' },
-      { id: 'golden_ox', name: '黄金角牛', icon: '🐂', kind: 'ingredient', cost: 2, costType: 'stamina', flavor: '鲜', tags: ['动物', '牛科'], baseVal: 2, cookBonus: 2, copyCount: 2, drawOnSoloServe: 1, effect: '只用这张食材烹饪的菜肴上菜后，抽1张牌。', flavorText: '草原王族饲养的灵牛，霜降纹路如金色脉络。' },
-      { id: 'dragon_pepper', name: '龙息辣椒', icon: '🌶️', kind: 'ingredient', cost: 1, costType: 'stamina', flavor: '辣', tags: ['植物', '茄科'], baseVal: 1, cookBonus: 3, copyCount: 2, effect: '与**动物**或**龙族**烹饪时触发**龙炎烤肉**（美味值+4，上菜后客流量+3）。', flavorText: '生长在龙巢边缘的炎晶辣果，入口如灼热龙息。' },
-      { id: 'elf_salt', name: '精灵秘盐', icon: '🧂', kind: 'ingredient', cost: 0, costType: 'discard', discardCost: 1, flavor: '咸', tags: ['植物', '秘料'], baseVal: 0, cookBonus: 2, copyCount: 2, trafficBonusOnServe: 3, doubleGoldOnServe: true, effect: '使用条件：丢弃1张手牌。上菜后客流量+3，收到的资金翻倍。', flavorText: '精灵族秘藏的古树结晶，一撮即可令佳肴升华。' },
-      { id: 'deep_squid', name: '深海魔鱿', icon: '🦑', kind: 'ingredient', cost: 2, costType: 'stamina', flavor: '鲜', tags: ['动物', '海族'], baseVal: 3, cookBonus: 2, copyCount: 2, effect: '与**姜科**或辣味食材烹饪的菜肴美味值+3。', flavorText: '来自风暴海域的巨型鱿足，鲜味浓烈。' }
-    ];
-
-    const ABILITY_TEMPLATES = [
-      { id: 'meditate', name: '冥想沉淀', icon: '✨', kind: 'ability', cost: 0, copyCount: 2, effect: '获得2精力。' },
-      { id: 'bard_call', name: '吟游招徕', icon: '🪕', kind: 'ability', cost: 1, copyCount: 2, effect: '从顾客牌堆随机展示3名顾客，选择1名加入大厅。' },
-      { id: 'forage_fruit', name: '林地采摘', icon: '🧺', kind: 'ability', cost: 1, copyCount: 2, effect: '展示牌组顶5张牌，选择1张**植物**食材加入手牌。' },
-      { id: 'guild_supply', name: '商会补货', icon: '📦', kind: 'ability', cost: 3, copyCount: 2, effect: '抽2张牌。' },
-      { id: 'hunter_instinct', name: '猎手直觉', icon: '🏹', kind: 'ability', cost: 1, copyCount: 2, onlyStage2Plus: true, effect: '获得1精力，抽1张牌。若处于狩猎状态，对当前野生动物造成1点伤害。' }
-    ];
-
-    const MONSTER_POOLS = {
-      1: [
-        { id: 'm_slime', name: '蜜糖史莱姆', icon: '🟢', level: 1, atk: 1, hp: 2, flavor: '甜', tags: ['魔物', '胶质'], baseVal: 4, cookBonus: 2, staminaOnServe: 1, effect: '上菜后获得1精力。' },
-        { id: 'm_rabbit', name: '长耳草兔', icon: '🐇', level: 1, atk: 2, hp: 1, flavor: '鲜', tags: ['动物', '兔科'], baseVal: 3, cookBonus: 2, drawOnServe: 1, effect: '上菜后抽1张牌。' },
-        { id: 'm_beetle', name: '蜜露角虫', icon: '🪲', level: 1, atk: 1, hp: 2, flavor: '甜', tags: ['动物', '甲虫'], baseVal: 3, cookBonus: 1, trafficBonusOnServe: 1, effect: '上菜后客流量+1。' },
-        { id: 'm_fish', name: '溪流银鱼', icon: '🐟', level: 1, atk: 2, hp: 2, flavor: '鲜', tags: ['动物', '鱼族'], baseVal: 4, cookBonus: 3, effect: '无。' }
-      ],
-      2: [
-        { id: 'm_boar', name: '狂暴铁牙猪', icon: '🐗', level: 2, atk: 3, hp: 2, flavor: '鲜', tags: ['动物', '猪科'], baseVal: 7, cookBonus: 3, trafficBonusOnServe: 2, effect: '上菜后客流量+2。' },
-        { id: 'm_owl', name: '霜翼雪鸮', icon: '🦉', level: 2, atk: 2, hp: 3, flavor: '鲜', tags: ['动物', '羽族'], baseVal: 6, cookBonus: 3, drawOnServe: 2, effect: '上菜后抽2张牌。' },
-        { id: 'm_crab', name: '翡翠岩蟹', icon: '🦀', level: 2, atk: 3, hp: 3, flavor: '咸', tags: ['动物', '甲壳'], baseVal: 8, cookBonus: 2, freeRawSatiety: true, effect: '直接作为食材上菜时，不占饱腹度。' },
-        { id: 'm_bear', name: '蜜巢熊怪', icon: '🐻', level: 2, atk: 4, hp: 2, flavor: '甜', tags: ['动物', '熊科'], baseVal: 9, cookBonus: 3, trafficBonusOnServe: 3, effect: '上菜后客流量+3。' }
-      ],
-      3: [
-        { id: 'm_drake', name: '赤焰幼龙', icon: '🐉', level: 3, atk: 4, hp: 3, flavor: '辣', tags: ['龙族', '传说'], baseVal: 11, cookBonus: 5, trafficBonusOnServe: 5, effect: '上菜后客流量+5。' },
-        { id: 'm_stag', name: '星穹独角鹿', icon: '🦌', level: 3, atk: 3, hp: 4, flavor: '鲜', tags: ['圣兽', '传说'], baseVal: 10, cookBonus: 6, trafficBonusOnServe: 6, purgeHall: true, effect: '上菜后弃掉大厅所有**流浪汉**，客流量+6。' },
-        { id: 'm_kraken', name: '深渊触须', icon: '🐙', level: 3, atk: 5, hp: 3, flavor: '咸', tags: ['海魔', '传说'], baseVal: 14, cookBonus: 4, trafficBonusOnServe: 4, effect: '上菜后客流量+4。' }
-      ]
-    };
-
-    const CUSTOMER_POOL = [
-      { id: 'c_slime_hunter', name: '史莱姆猎人', icon: '🗡️', traffic: 4, satiety: 2, req: 3, gold: 10, effect: '无。', flavorText: '刚交完委托的见习冒险者，最爱一碗热汤。' },
-      { id: 'c_herbalist', name: '行脚药草商', icon: '🌿', traffic: 5, satiety: 2, req: 4, gold: 12, restSkill: { id: 'drawPlant', label: '休息：检索1张植物', desc: '从牌组随机将1张植物食材加入手牌。' }, effect: '**休息**：从牌组随机将1张**植物**食材加入手牌。', flavorText: '背篓里总装着稀奇古怪的香料。' },
-      { id: 'c_ranger', name: '森林游侠', icon: '🏹', traffic: 6, satiety: 2, req: 5, gold: 15, effect: '无。', flavorText: '风餐露宿的巡林客，对肉香毫无抵抗力。' },
-      { id: 'c_smith', name: '铁匠铺学徒', icon: '⚒️', traffic: 7, satiety: 3, req: 6, gold: 18, effect: '无。', flavorText: '抡了一整天铁锤，能连吃三大盘。' },
-      { id: 'c_bard', name: '吟游诗人·莉拉', icon: '🎵', traffic: 8, satiety: 2, req: 7, gold: 20, onServe: 'draw1', restSkill: { id: 'draw1', label: '休息：抽1张牌', desc: '抽1张牌。' }, effect: '获得时：抽1张牌。**休息**：抽1张牌。', flavorText: '一顿美食能换来三首传唱王都的民谣。' },
-      { id: 'c_guard', name: '王城巡卫队长', icon: '🛡️', traffic: 9, satiety: 3, req: 8, gold: 22, effect: '无。', flavorText: '守卫城门十二年，从不误饭点。' },
-      { id: 'c_elf', name: '精灵弓手', icon: '🧝', traffic: 10, satiety: 2, req: 9, gold: 25, restSkill: { id: 'huntDmg', label: '休息：狩猎造成1伤', desc: '对当前狩猎中的野生动物造成1点伤害。' }, effect: '**休息**：对当前狩猎中的野生动物造成1点伤害。', flavorText: '翡翠林地的骄傲，箭矢比餐叉还准。' },
-      { id: 'c_dwarf', name: '矮人酿酒师', icon: '🍺', traffic: 11, satiety: 3, req: 10, gold: 28, effect: '无。', flavorText: '无肉不欢，无辣不饮。' },
-      { id: 'c_mage', name: '黑魔导学徒', icon: '🔮', traffic: 9, satiety: 2, req: 8, gold: 24, effect: '无。', flavorText: '总想研究荧光茸里的魔力回路。' },
-      { id: 'c_cleric', name: '白银牧师', icon: '✝️', traffic: 10, satiety: 2, req: 9, gold: 26, onServe: 'stamina1', restSkill: { id: 'unfreeze', label: '休息：解除厨具冻结', desc: '解除我方1件厨具的冻结状态，否则获得1精力。' }, effect: '获得时：获得1精力。**休息**：解除1件厨具的冻结状态。', flavorText: '圣光亦能抚慰疲惫的胃与锅具。' },
-      { id: 'c_reception', name: '公会接待小姐', icon: '📋', traffic: 12, satiety: 2, req: 11, gold: 32, onServe: 'buffHall1', restSkill: { id: 'buffHall2', label: '休息：大厅1名客流+2', desc: '使大厅随机1名顾客客流量+2。' }, effect: '获得时：大厅其他顾客客流量+1。**休息**：大厅1名顾客客流量+2。', flavorText: '她的微笑决定着谁能接到最肥美的委托。' },
-      { id: 'c_guildmaster', name: '冒险者公会会长', icon: '🦁', traffic: 14, satiety: 3, req: 13, gold: 40, restSkill: { id: 'gainSta2', label: '休息：获得2精力', desc: '获得2精力。' }, effect: '**休息**：获得2精力。', flavorText: '曾单手斩下岩龙首级的传奇豪杰。' },
-      { id: 'c_merchant', name: '商队大亨', icon: '💎', traffic: 13, satiety: 2, req: 12, gold: 45, restSkill: { id: 'gold10', label: '休息：获得10资金', desc: '获得10资金。' }, effect: '**休息**：获得10资金。', flavorText: '只要菜够香，金币从来不是问题。' },
-      { id: 'c_princess', name: '微服公主', icon: '👑', traffic: 16, satiety: 2, req: 14, gold: 50, onServe: 'stamina2', effect: '获得时：获得2精力。', flavorText: '厌倦了宫廷冷宴，偷偷溜出王宫觅食。' },
-      { id: 'c_dragonknight', name: '龙骑士统领', icon: '🐲', traffic: 18, satiety: 3, req: 16, gold: 60, effect: '无。', flavorText: '连座下飞龙都馋哭了。' },
-      { id: 'c_judge', name: '宫廷美食评委', icon: '⚖️', traffic: 20, satiety: 3, req: 18, gold: 80, effect: '无。', flavorText: '他放下餐具的那一刻，全场鸦雀无声。' }
-    ];
-
-    const VAGABOND_CARD = {
-      id: 'c_vagabond', name: '流浪汉', icon: '🏚️', traffic: 0, satiety: 2, req: 2, gold: 0,
-      isVagabond: true, effect: '只要这名顾客在大厅，大厅的所有顾客的客流量减半（向上取整）。**休息**：获得1精力。',
-      flavorText: '衣衫褴褛地坐在门口，吓跑了不少讲究的客人。'
-    };
-
-    // Each enemy has ONLY 1 signature skill that costs stamina (0 allowed)!
-    const ENEMIES = [
-      {
-        stage: 1, id: 'enemy_baruk', name: '巴鲁克', title: '暗巷酸汤摊主', avatar: '🧔',
-        difficulty: '★☆☆☆☆', persona: '教学关 · 基础玩法', hasTutorial: true, hasHunting: false,
-        origin: '王都下城区经营二十年的旧街摊主。',
-        flavorText: '“想抢老子的生意？先看看门口坐着谁吧！”',
-        skill: { name: '贫民窟把戏', cost: 0, desc: '消耗0精力：若大厅没有流浪汉，将1名流浪汉加入大厅。' }
-      },
-      {
-        stage: 2, id: 'enemy_cassius', name: '卡修', title: '南街铁锅学徒', avatar: '🧑‍🍳',
-        difficulty: '★★☆☆☆', persona: '实战演练 · 无狩猎', hasTutorial: false, hasHunting: false,
-        origin: '王都南街最努力的年轻铁锅厨师，刚拿到街头厨艺大赛亚军。',
-        flavorText: '“听说你刚从巴鲁克那学完了基本功？来和我堂堂正正比一场吧！”',
-        skill: { name: '铁锅噪响', cost: 1, desc: '消耗1精力：下个对手回合（你的回合），大厅内所有顾客客流量减半（向上取整）。' }
-      },
-      {
-        stage: 3, id: 'enemy_rena', name: '蕾娜', title: '绯红林地猎手厨娘', avatar: '🏹',
-        difficulty: '★★★☆☆', persona: '狩猎教学 + 自由对战', hasTutorial: true, hasHunting: true,
-        origin: '原B级魔物讨伐小队炊事班长，在边境林地经营篝火炙烤屋。',
-        flavorText: '“最顶级的美味不在菜市场，而在魔物的巢穴里。”',
-        skill: { name: '林地围猎', cost: 2, desc: '消耗2精力：随机将1张Lv.1或Lv.2野生动物卡加入手牌。' }
-      },
-      {
-        stage: 4, id: 'enemy_samuel', name: '塞缪尔', title: '白银教会圣餐司厨', avatar: '⛪',
-        difficulty: '★★★★☆', persona: '正式挑战', hasTutorial: false, hasHunting: true,
-        origin: '白银圣典教会首席御膳官，执掌传承三百年的《圣光食谱》。',
-        flavorText: '“未经净化的灶火，不配端上圣餐桌。”',
-        skill: { name: '圣光冷却', cost: 2, desc: '消耗2精力：冻结对手1件空闲厨具1回合。' }
-      },
-      {
-        stage: 5, id: 'enemy_galdia', name: '绯皇·加尔迪亚', title: '黑曜龙庭首席御厨', avatar: '🐉',
-        difficulty: '★★★★★', persona: '最终决战', hasTutorial: false, hasHunting: true,
-        origin: '黑曜龙庭现任首席御厨，本届年度特级厨师桂冠的最大热门。',
-        flavorText: '“凡俗的火焰，也敢在龙庭御厨面前摇曳？”',
-        skill: { name: '御前霸气', cost: 3, desc: '消耗3精力：将大厅客流量最高的1名顾客移入自身预约席。' }
-      }
-    ];
-
-    const RECIPES = [
-      { name: '菌菇鸡汤', req: '雉科 + 真菌', bonus: '+1 美味，上菜后大厅全员客流+5' },
-      { name: '月光葱爆肉', req: '动物 + (石蒜科/姜科)', bonus: '+2 美味' },
-      { name: '龙炎烤肉', req: '动物/龙族 + 辣味', bonus: '+4 美味，额外客流+3' },
-      { name: '圣果拼盘', req: '≥2张 水果', bonus: '+2 美味，抽1卡并恢复1精力' }
-    ];
-
-    const TUTORIAL_STEPS = {
-      1: ['跟随金色高亮框完成新手教学步骤。'],
-      3: ['跟随金色高亮框完成 1 次狩猎教学。']
-    };
-
-    // ==================== STATE ====================
-    let uidCounter = 1;
-    const nextUid = (p = 'u') => `${p}_${uidCounter++}`;
-    function shuffle(arr) {
-      const a = arr.slice();
-      for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-      }
-      return a;
-    }
-
-    const state = {
-      screen: 'home', stage: 1, winGoal: 40, enemy: ENEMIES[0], turn: 1, gameOver: false, isEnemyActing: false, skipEnemyAnim: false, isScriptedTut: false, isHuntTut: false, huntCoachIdx: 0, tutPhase: 0, coachIdx: 0,
-      playerTraffic: 0, bonusTraffic: 0, stamina: 0, gold: 0,
-      deck: [], discard: [], hand: [],
-      ownedCustomers: [], reservedCustomers: [], cookware: [],
-      // Enemy mirrors player rules completely!
-      enemyTraffic: 0, enemyBonusTraffic: 0, enemyStamina: 0, enemyGold: 0,
-      enemyDeck: [], enemyDiscard: [], enemyHand: [],
-      enemyOwnedCustomers: [], enemyReservedCustomers: [], enemyCookware: [],
-      enemySkillCooldown: 0,
-      playerHallHalved: false,
-      // Shared Hall
-      customerDeck: [], hall: [],
-      // UI
-      selectedHandIds: [], selectedCustomerId: null, selectedCustomerZone: null,
-      detailStripHtml: '',
-      activeMidTab: 'kitchen', // 'kitchen' | 'hunting' | 'owned' | 'reserved'
-      // Hunting
-      huntingUnlocked: false, inHunting: false, huntLevel: 1,
-      huntChoices: [], activeHuntMonster: null,
-      tutorialActive: false, tutorialStep: 0,
-      enemyLastAction: '等待开局…',
-      logs: []
-    };
-
-
-    const STAGE_DIMS = {
-      landscape: { w: 960, h: 640 },
-      portrait: { w: 420, h: 760 }
-    };
-    let orientation = (() => {
-      try {
-        const saved = localStorage.getItem('chef_orientation');
-        if (saved === 'landscape' || saved === 'portrait') return saved;
-      } catch (e) {}
-      return window.innerHeight > window.innerWidth ? 'portrait' : 'landscape';
-    })();
-    let STAGE_W = STAGE_DIMS[orientation].w;
-    let STAGE_H = STAGE_DIMS[orientation].h;
-    function setOrientation(mode) {
-      orientation = (mode === 'portrait') ? 'portrait' : 'landscape';
-      STAGE_W = STAGE_DIMS[orientation].w;
-      STAGE_H = STAGE_DIMS[orientation].h;
-      try { localStorage.setItem('chef_orientation', orientation); } catch (e) {}
-      const stage = document.getElementById('game-stage');
-      if (stage) stage.classList.toggle('mode-portrait', orientation === 'portrait');
-      const bL = document.getElementById('btn-orient-landscape');
-      const bP = document.getElementById('btn-orient-portrait');
-      if (bL) bL.classList.toggle('active', orientation === 'landscape');
-      if (bP) bP.classList.toggle('active', orientation === 'portrait');
-      const bh = document.getElementById('btn-hud-orient');
-      if (bh) bh.textContent = orientation === 'portrait' ? '🖥️横屏' : '📱竖屏';
-      fitGameStage();
-      if (state.screen === 'game') requestAnimationFrame(updateCoach);
-    }
-    function fitGameStage() {
-      const stage = document.getElementById('game-stage');
-      if (!stage) return;
-      const scale = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
-      stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
-    }
-    function toStageRect(el) {
-      const stage = document.getElementById('game-stage');
-      const sr = stage.getBoundingClientRect();
-      const r = el.getBoundingClientRect();
-      const sx = STAGE_W / (sr.width || STAGE_W);
-      const sy = STAGE_H / (sr.height || STAGE_H);
-      return {
-        left: (r.left - sr.left) * sx,
-        top: (r.top - sr.top) * sy,
-        width: r.width * sx,
-        height: r.height * sy,
-        bottom: (r.bottom - sr.top) * sy
-      };
-    }
-
-    function playVN(lines) {
-      return new Promise(resolve => {
-        if (!lines || !lines.length) { resolve(); return; }
-        const overlay = document.getElementById('vn-overlay');
-        const plate = document.getElementById('vn-plate');
-        const avatar = document.getElementById('vn-avatar');
-        const row = document.getElementById('vn-row');
-        const textEl = document.getElementById('vn-text');
-        const skipBtn = document.getElementById('vn-skip');
-        let idx = 0;
-
-        const showLine = () => {
-          const line = lines[idx];
-          const isPlayer = line.side === 'player';
-          plate.textContent = line.name;
-          plate.className = `vn-plate ${isPlayer ? 'player' : 'enemy'}`;
-          avatar.textContent = line.avatar;
-          avatar.className = `vn-portrait ${isPlayer ? 'player' : 'enemy'}`;
-          row.className = `flex items-center gap-3.5 ${isPlayer ? 'flex-row-reverse text-right' : ''}`;
-          textEl.textContent = line.text;
-          document.querySelectorAll('.vn-highlight').forEach(el => el.classList.remove('vn-highlight'));
-          let hasBottomTarget = false;
-          if (line.highlight) {
-            const sels = Array.isArray(line.highlight) ? line.highlight : [line.highlight];
-            sels.forEach(s => document.querySelectorAll(s).forEach(el => {
-              el.classList.add('vn-highlight');
-              if (s.includes('hand-row') || toStageRect(el).bottom > STAGE_H * 0.68) {
-                hasBottomTarget = true;
-              }
-            }));
-          }
-          overlay.classList.toggle('vn-top', hasBottomTarget);
-          SFX.click();
-        };
-
-        const finish = () => {
-          document.querySelectorAll('.vn-highlight').forEach(el => el.classList.remove('vn-highlight'));
-          overlay.classList.remove('show', 'vn-top');
-          overlay.removeEventListener('click', onNext);
-          skipBtn.removeEventListener('click', onSkip);
-          resolve();
-        };
-        const onNext = () => {
-          idx++;
-          if (idx >= lines.length) finish();
-          else showLine();
-        };
-        const onSkip = (e) => { e.stopPropagation(); finish(); };
-
-        overlay.addEventListener('click', onNext);
-        skipBtn.addEventListener('click', onSkip);
-        overlay.classList.add('show');
-        showLine();
-        // Temporarily hide coach mask while VN box is open
-        document.getElementById('tut-mask').classList.remove('show');
-        document.getElementById('tut-bubble').classList.remove('show');
-        document.getElementById('tut-skip-float').classList.remove('show');
-      });
-    }
-
-    let flashTimer = null;
-    function showDuelFlash(text, tone = 'cyan') {
-      const wrap = document.getElementById('duel-flash');
-      const bar = document.getElementById('duel-flash-bar');
-      const styles = {
-        cyan: 'bg-gradient-to-r from-transparent via-cyan-700/95 to-transparent text-cyan-50 border-y-2 border-cyan-300',
-        rose: 'bg-gradient-to-r from-transparent via-rose-700/95 to-transparent text-rose-50 border-y-2 border-rose-300',
-        gold: 'bg-gradient-to-r from-transparent via-amber-600/95 to-transparent text-amber-50 border-y-2 border-yellow-300'
-      };
-      bar.className = `duel-flash-bar ${styles[tone] || styles.cyan}`;
-      bar.textContent = text;
-      wrap.classList.add('show');
-      if (flashTimer) clearTimeout(flashTimer);
-      flashTimer = setTimeout(() => wrap.classList.remove('show'), 780);
-    }
-
-    function fmtText(s) {
-      return (s || '').replace(/\*\*([^*]+)\*\*/g, '<strong class="text-amber-300">$1</strong>');
-    }
-    function fmtFlavor(s) {
-      return s ? `<div class="italic text-[11px] text-slate-300/80 mt-1.5 leading-snug border-t border-white/10 pt-1">${s}</div>` : '';
-    }
-    function addLog(msg, type = 'info') {
-      state.logs.unshift({ msg, type, turn: state.turn });
-      if (state.logs.length > 60) state.logs.pop();
-    }
-
-    function showToast(msg, tone = 'amber') {
-      const root = document.getElementById('toast-root');
-      const colors = {
-        amber: 'bg-amber-950/95 border-amber-400/60 text-amber-100',
-        emerald: 'bg-emerald-950/95 border-emerald-400/60 text-emerald-100',
-        rose: 'bg-rose-950/95 border-rose-400/60 text-rose-100',
-        purple: 'bg-purple-950/95 border-purple-400/60 text-purple-100'
-      };
-      const el = document.createElement('div');
-      el.className = `toast-anim px-3 py-2 rounded-xl border text-[11px] font-semibold shadow-xl ${colors[tone] || colors.amber}`;
-      el.textContent = msg;
-      root.appendChild(el);
-      setTimeout(() => el.remove(), 2600);
-    }
-
-    function createDeck(stage) {
-      const cards = [];
-      INGREDIENT_TEMPLATES.forEach(t => {
-        for (let i = 0; i < t.copyCount; i++) cards.push({ ...t, uid: nextUid('ing') });
-      });
-      ABILITY_TEMPLATES.forEach(t => {
-        if (t.onlyStage2Plus && stage < 3) return;
-        for (let i = 0; i < t.copyCount; i++) cards.push({ ...t, uid: nextUid('abi') });
-      });
-      return shuffle(cards);
-    }
-
-    function createCustomerDeck() {
-      const deck = [];
-      CUSTOMER_POOL.forEach(c => {
-        const copies = c.traffic <= 11 ? 2 : 1;
-        for (let i = 0; i < copies; i++) deck.push({ ...c, uid: nextUid('cus'), rested: false, eaten: 0, fedDelic: 0 });
-      });
-      deck.push({ ...VAGABOND_CARD, uid: nextUid('cus'), rested: false, eaten: 0, fedDelic: 0 });
-      return shuffle(deck);
-    }
-
-    function createCookware(prefix = 'p') {
-      return [
-        { uid: `${prefix}_wok`, id: 'wok', name: '黑铁炒锅', icon: '🍳', cost: 2, cap: 3, cookBonus: 1, skillDesc: '休息：拉一个新的顾客进大厅', rested: false, frozen: 0, staged: [], dish: null },
-        { uid: `${prefix}_pot`, id: 'claypot', name: '秘银砂锅', icon: '🍲', cost: 2, cap: 2, cookBonus: 0, skillDesc: '特性：菜肴上菜后抽 1 张牌', rested: false, frozen: 0, staged: [], dish: null },
-        { uid: `${prefix}_grl`, id: 'grill', name: '矮人烤架', icon: '🔥', cost: 1, cap: 1, cookBonus: 2, skillDesc: '休息并支付2精力：从弃牌堆召回1张食材并直接烹饪。', rested: false, frozen: 0, staged: [], dish: null }
-      ];
-    }
-
-    function drawFor(side, n) {
-      const deck = side === 'player' ? state.deck : state.enemyDeck;
-      const discard = side === 'player' ? state.discard : state.enemyDiscard;
-      const hand = side === 'player' ? state.hand : state.enemyHand;
-      let drawn = 0;
-      for (let i = 0; i < n; i++) {
-        if (deck.length === 0) {
-          if (discard.length === 0) break;
-          const reshuffled = shuffle(discard);
-          deck.push(...reshuffled);
-          discard.length = 0;
-        }
-        const c = deck.pop();
-        if (c) { hand.push(c); drawn++; }
-      }
-      return drawn;
-    }
-
-    function refillHall() {
-      while (state.hall.length < 6 && state.customerDeck.length > 0) {
-        state.hall.push(state.customerDeck.pop());
-      }
-    }
-
-    const hasVagabond = () => state.hall.some(c => c.isVagabond);
-    const isHallHalvedForPlayer = () => !state.isEnemyActing && state.playerHallHalved;
-    const isInHall = (c) => !!c && state.hall.some(hc => hc.uid === c.uid);
-    const effTraffic = (c) => {
-      if (!c || c.isVagabond) return 0;
-      if (hasVagabond()) return Math.ceil(c.traffic / 2);
-      if (isHallHalvedForPlayer() && isInHall(c)) return Math.ceil(c.traffic / 2);
-      return c.traffic;
-    };
-    const remReqOf = (c) => Math.max(0, (c.req || 0) - (c.fedDelic || 0));
-
-    function recalcTraffic() {
-      state.playerTraffic = state.ownedCustomers.reduce((s, c) => s + (c.traffic || 0), 0) + (state.bonusTraffic || 0);
-      state.enemyTraffic = state.enemyOwnedCustomers.reduce((s, c) => s + (c.traffic || 0), 0) + (state.enemyBonusTraffic || 0);
-    }
-
-    function evaluateCookGroup(ingredients, cw) {
-      let baseSum = 0, bonusSum = 0, fruitCount = 0;
-      let hasPlant = false, hasAnimal = false, hasAllium = false, hasPheasant = false, hasFungus = false, hasDragon = false, hasSpicy = false, hasSquid = false;
-      let drawOnServe = 0, staminaOnServe = 0, trafficBonus = 0, goldBonus = 0, doubleGold = false, purgeHall = false;
-      const recipeNames = [];
-
-      ingredients.forEach(ing => {
-        baseSum += ing.baseVal || 0;
-        bonusSum += ing.cookBonus || 0;
-        if (ing.tags.includes('植物')) hasPlant = true;
-        if (ing.tags.includes('动物') || ing.tags.includes('圣兽')) hasAnimal = true;
-        if (ing.tags.includes('石蒜科') || ing.tags.includes('姜科')) hasAllium = true;
-        if (ing.tags.includes('雉科')) hasPheasant = true;
-        if (ing.tags.includes('真菌')) hasFungus = true;
-        if (ing.tags.includes('龙族')) hasDragon = true;
-        if (ing.flavor === '辣') hasSpicy = true;
-        if (ing.tags.includes('水果')) fruitCount++;
-        if (ing.id === 'deep_squid') hasSquid = true;
-        if (ing.drawOnServe) drawOnServe += ing.drawOnServe;
-        if (ing.staminaOnServe) staminaOnServe += ing.staminaOnServe;
-        if (ing.trafficBonusOnServe) trafficBonus += ing.trafficBonusOnServe;
-        if (ing.goldBonusOnServe) goldBonus += ing.goldBonusOnServe;
-        if (ing.doubleGoldOnServe) doubleGold = true;
-        if (ing.purgeHall) purgeHall = true;
-        if (ing.drawOnSoloServe && ingredients.length === 1) drawOnServe += ing.drawOnSoloServe;
-      });
-
-      const isPoison = ingredients.length === 1 && ingredients[0].id === 'rock_boar';
-      let synergyBonus = 0, hallTrafficBuff = 0;
-      const triggers = [];
-      if (hasPheasant && hasFungus) { synergyBonus += 1; hallTrafficBuff += 5; recipeNames.push('菌菇鸡汤'); triggers.push('【菌菇鸡汤】美味+1，上菜后大厅客流量+5'); }
-      if ((hasDragon || hasAnimal) && hasSpicy) { synergyBonus += 4; trafficBonus += 3; recipeNames.push('龙炎烤肉'); triggers.push('【龙炎烤肉】美味+4，上菜后客流量+3'); }
-      else if (hasAnimal && hasAllium) { synergyBonus += 2; recipeNames.push('月光葱爆肉'); triggers.push('【月光葱爆肉】美味+2'); }
-      if (hasSquid && (hasAllium || hasSpicy)) { synergyBonus += 3; triggers.push('【深海魔鱿】美味+3'); }
-      if (fruitCount >= 2) { synergyBonus += 2; drawOnServe += 1; staminaOnServe += 1; recipeNames.push('圣果拼盘'); triggers.push('【圣果拼盘】美味+2，上菜抽1并+1精力'); }
-      let searchAnimalOnServe = false;
-      if (ingredients.some(i => i.id === 'rock_boar')) {
-        if (hasPlant) { synergyBonus += 2; triggers.push('【岩甲野猪】与植物烹饪：美味+2'); }
-        if (ingredients.filter(i => i.tags.includes('动物')).length >= 2) {
-          synergyBonus += 2;
-          searchAnimalOnServe = true;
-          triggers.push('【岩甲野猪】与动物烹饪：美味+2，上菜后检索1张动物食材');
-        }
-      }
-      if (cw && cw.id === 'claypot') triggers.push('【秘银砂锅】上菜后抽1张牌');
-
-      const cookwareBonus = cw ? cw.cookBonus : 0;
-      return {
-        name: recipeNames.length ? `《${recipeNames[0]}》` : '《美味佳肴》',
-        total: baseSum + bonusSum + cookwareBonus + synergyBonus,
-        isPoison,
-        drawOnServe: drawOnServe + (cw && cw.id === 'claypot' ? 1 : 0),
-        staminaOnServe, trafficBonus, goldBonus, doubleGold, hallTrafficBuff, purgeHall,
-        ingredients: ingredients.slice(),
-        searchAnimalOnServe,
-        triggers
-      };
-    }
-
-    function resetPartialFeeding() {
-      let cleared = 0;
-      const wipe = (c) => {
-        if ((c.eaten || 0) > 0 || (c.fedDelic || 0) > 0) {
-          c.eaten = 0; c.fedDelic = 0;
-          c.pendingTraffic = 0; c.pendingGold = 0; c.pendingDoubleGold = false; c.pendingHallBuff = 0;
-          cleared++;
-        }
-      };
-      state.hall.forEach(wipe);
-      state.reservedCustomers.forEach(wipe);
-      state.enemyReservedCustomers.forEach(wipe);
-      if (cleared > 0) addLog(`回合结束：${cleared} 位未满足顾客的饱腹与美味进度已清零。`);
-    }
-
-    function renderSatietyDots(c) {
-      const eaten = c.eaten || 0;
-      const max = c.satiety || 2;
-      const isFull = eaten >= max;
-      let dots = '';
-      for (let i = 0; i < max; i++) {
-        const cls = i < eaten ? (isFull ? 'sat-dot filled full' : 'sat-dot filled') : 'sat-dot';
-        dots += `<span class="${cls}"></span>`;
-      }
-      return `<span class="sat-dots">${dots}</span>`;
-    }
-
-    // ==================== START & TURN FLOW ====================
-    function startStage(stageNum, showIntro = true) {
-      const enemy = ENEMIES.find(e => e.stage === stageNum) || ENEMIES[0];
-      state.screen = 'game'; state.stage = stageNum; state.enemy = enemy;
-      state.turn = 1; state.gameOver = false;
-      state.playerTraffic = 0; state.bonusTraffic = 0; state.stamina = 0; state.gold = 0;
-      state.deck = createDeck(stageNum); state.discard = []; state.hand = [];
-      state.ownedCustomers = []; state.reservedCustomers = []; state.cookware = createCookware('p');
-
-      state.enemyTraffic = 0; state.enemyBonusTraffic = 0; state.enemyStamina = 0; state.enemyGold = 0;
-      state.enemyDeck = createDeck(stageNum); state.enemyDiscard = []; state.enemyHand = [];
-      state.enemyOwnedCustomers = []; state.enemyReservedCustomers = []; state.enemyCookware = createCookware('e');
-      state.enemySkillCooldown = 0;
-      state.playerHallHalved = false;
-
-      state.customerDeck = createCustomerDeck(); state.hall = [];
-      state.selectedHandIds = []; state.selectedCustomerId = null; state.selectedCustomerZone = null;
-      state.detailStripHtml = ''; state.activeMidTab = 'kitchen';
-      state.huntingUnlocked = stageNum >= 3; state.inHunting = false;
-      state.huntChoices = []; state.activeHuntMonster = null;
-      state.tutorialActive = !!enemy.hasTutorial; state.tutorialStep = 0;
-      state.enemyLastAction = `${enemy.name}已就位（5张起手牌，3件厨具）`;
-      state.logs = [];
-
-      if (stageNum === 1) {
-        state.winGoal = 15;
-        state.isScriptedTut = true;
-        state.tutPhase = 0;
-        state.coachIdx = 0;
-        state.hall = [
-          { uid: 'tut_c1', id: 'c_traveler', name: '饥饿的旅人', icon: '🧳', traffic: 5, satiety: 2, req: 3, gold: 10, eaten: 0, fedDelic: 0, effect: '无。', flavorText: '刚进城门的旅人，两口甜番茄就能让他满意。' }
-        ];
-        state.hand = [
-          { ...INGREDIENT_TEMPLATES.find(i => i.id === 'honey_berry'), uid: 'tut_t1' },
-          { ...INGREDIENT_TEMPLATES.find(i => i.id === 'honey_berry'), uid: 'tut_t2' }
-        ];
-        state.enemyHand = [
-          { ...INGREDIENT_TEMPLATES.find(i => i.id === 'plains_chicken'), uid: 'tut_ec1' },
-          { ...INGREDIENT_TEMPLATES.find(i => i.id === 'moon_scallion'), uid: 'tut_ec2' },
-          { ...INGREDIENT_TEMPLATES.find(i => i.id === 'honey_berry'), uid: 'tut_ec3' }
-        ];
-        state.tutorialActive = true;
-        state.tutorialStep = 0;
-        state.enemyLastAction = '巴鲁克：“想拿特级厨师桂冠？先在灶台上一决高下吧！”';
-        addLog('教学关开始：目标客流量 15。');
-      } else {
-        state.winGoal = 40;
-        state.isScriptedTut = false;
-        state.isHuntTut = (stageNum === 3);
-        state.huntCoachIdx = 0;
-        if (stageNum === 3) {
-          state.stamina = 2; // Enough to defeat 1st tutorial monster (ATK 1, HP 2) right away!
-          state.tutorialActive = true;
-        }
-        drawFor('player', 5);
-        drawFor('enemy', 5);
-        refillHall();
-        addLog(`挑战开始！对手：${enemy.name}（同规则竞技）`);
-      }
-
-      document.getElementById('home-screen').classList.add('hidden');
-      document.getElementById('game-screen').classList.remove('hidden');
-      render();
-      if (showIntro) {
-        if (stageNum === 1 && state.isScriptedTut) {
-          state.isEnemyActing = true;
-          playVN([
-            { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', text: '“哼，新来的厨师！每年王都只有一人能夺得【年度特级厨师】桂冠，想抢我的风头？咱们靠厨艺说话！”' },
-            { side: 'player', name: '你 · 见习厨师', avatar: '👨‍🍳', text: '“正合我意！规则很简单——谁先让拥有顾客的总客流量达到 15（正式赛是40），谁就赢！”' },
-            { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', highlight: ['#hall-section', '[data-hall-id="tut_c1"]'], text: '“睁大眼看好了：中间是【大厅】，顾客卡片上的空圈圈是饱腹上限，每吃一道菜填满一圈，并扣减剩余的美味要求！”' },
-            { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', highlight: ['#hand-row', '[data-hall-id="tut_c1"]'], text: '“你手上有两颗【蜜露番茄】，先去喂饱大厅里那位【饥饿的旅人】给我看看吧！”' }
-          ]).then(() => {
-            state.isEnemyActing = false;
-            render();
-          });
-        } else if (stageNum === 2) {
-          state.isEnemyActing = true;
-          playVN([
-            { side: 'enemy', name: '卡修 · 南街铁锅学徒', avatar: '🧑‍🍳', text: '“用你刚刚学会的技术来打倒对手！这一关同样没有狩猎，堂堂正正比拼经营与烹饪吧！”' },
-            { side: 'player', name: '你 · 见习厨师', avatar: '👨‍🍳', text: '“放马过来！休顾客、吃食材、配食谱、抢贵宾——看我的！”' }
-          ]).then(() => { state.isEnemyActing = false; render(); });
-        } else if (stageNum === 3) {
-          state.isEnemyActing = true;
-          playVN([
-            { side: 'enemy', name: '蕾娜 · 绯红林地猎手厨娘', avatar: '🏹', highlight: ['#tab-hunting'], text: '“欢迎来到林地！从这一关开始解锁全新的【🏹 狩猎】环节！”' },
-            { side: 'enemy', name: '蕾娜 · 绯红林地猎手厨娘', avatar: '🏹', text: '“我先送你 2 点热身精力！试着进荒原狩猎 1 只【蜜糖史莱姆】，捕获后它会直接变成 0 费强力食材！”' },
-            { side: 'player', name: '你 · 见习厨师', avatar: '👨‍🍳', text: '“明白！猎完这一只我就自己来决定战术！”' }
-          ]).then(() => { state.isEnemyActing = false; render(); });
-        } else {
-          openEnemyIntroModal(enemy);
-        }
-      }
-    }
-
-    function checkWinLoss() {
-      recalcTraffic();
-      if (state.playerTraffic >= state.winGoal) { state.gameOver = true; SFX.win(); openEndModal(true); return true; }
-      if (state.enemyTraffic >= state.winGoal) { state.gameOver = true; SFX.lose(); openEndModal(false); return true; }
-      return false;
-    }
-
-    function sleepMs(ms) {
-      return new Promise(res => setTimeout(res, state.skipEnemyAnim ? 30 : ms));
-    }
-    async function pokeSay(text, ms = 680) {
-      const box = document.getElementById('poke-banner');
-      document.getElementById('poke-avatar').textContent = state.enemy.avatar;
-      document.getElementById('poke-text').textContent = text;
-      box.classList.add('show');
-      state.enemyLastAction = text;
-      addLog(`[敌方] ${text}`, 'enemy');
-      render();
-      await sleepMs(ms);
-    }
-    function hidePoke() {
-      document.getElementById('poke-banner').classList.remove('show');
-    }
-
-    async function endPlayerTurn() {
-      if (state.gameOver || state.isEnemyActing) return;
-      SFX.click();
-      state.isEnemyActing = true;
-      state.skipEnemyAnim = false;
-      state.selectedHandIds = [];
-      state.selectedCustomerId = null;
-      state.selectedCustomerZone = null;
-      state.detailStripHtml = '';
-      state.playerHallHalved = false;
-      resetPartialFeeding();
-      render();
-
-      await runEnemyTurn();
-      hidePoke();
-      state.isEnemyActing = false;
-      if (checkWinLoss()) { render(); return; }
-
-      // Player prep phase
-      state.turn++;
-      drawFor('player', 2);
-      state.stamina = 0;
-      state.ownedCustomers.forEach(c => { c.rested = false; });
-      state.cookware.forEach(cw => {
-        if (cw.frozen > 0) cw.frozen--;
-        if (!cw.dish && cw.staged.length === 0 && cw.frozen === 0) cw.rested = false;
-      });
-      refillHall();
-      render();
-    }
-
-    // ==================== SMART SAME-RULE ENEMY AI (Pokémon-style step broadcast) ====================
-    async function runEnemyTurn() {
-      const eName = state.enemy.name;
-      if (state.isScriptedTut && state.tutPhase === 1) {
-        state.tutPhase = 2;
-        state.tutorialStep = 3;
-        await playVN([
-          { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', highlight: ['#hall-section'], text: '“啧，大厅里剩下的客人全部都太弱了，老子根本看不上！”' },
-          { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', text: '“看好了，花费 1 点精力就能把大厅顾客全部重置换一批！”' }
-        ]);
-        state.enemyStamina = 3;
-        SFX.coin();
-        await pokeSay('巴鲁克 休息了【挑剔老饕】并弃牌，获得了 3 点精力！', 720);
-        state.enemyStamina = 2;
-        state.hall = [
-          { uid: 'tut_c_r1', id: 'c_herbalist', name: '行脚药草商', icon: '🌿', traffic: 4, satiety: 2, req: 4, gold: 12, eaten: 0, fedDelic: 0, effect: '无。' },
-          { uid: 'tut_c_r2', id: 'c_ranger', name: '森林游侠', icon: '🏹', traffic: 4, satiety: 2, req: 5, gold: 15, eaten: 0, fedDelic: 0, effect: '无。' }
-        ];
-        SFX.click();
-        await pokeSay('巴鲁克 花费 1 点精力刷新了大厅顾客！', 780);
-        state.enemyCookware[1].staged = [{ icon: '🍅', name: '蜜露番茄' }];
-        SFX.click();
-        await pokeSay('巴鲁克 将【蜜露番茄】放入了【秘银砂锅】（付0⚡）！', 700);
-        state.enemyStamina = 0;
-        state.enemyCookware[1].staged = [];
-        state.enemyCookware[1].dish = { name: '《美味佳肴》', total: 4, isPoison: false, ingredients: [{ icon: '🍅', name: '蜜露番茄' }] };
-        SFX.cook();
-        await pokeSay('巴鲁克 使用【秘银砂锅】烹饪出了《美味佳肴》（美味4）！', 780);
-        state.hall = state.hall.filter(x => x.uid !== 'tut_c_r1');
-        state.enemyOwnedCustomers.push({ uid: 'tut_e_r1', name: '行脚药草商', icon: '🌿', traffic: 4, satiety: 2, req: 4, gold: 12, rested: false });
-        state.enemyCookware[1].dish = null; state.enemyCookware[1].rested = true;
-        SFX.serve();
-        await pokeSay('巴鲁克 向【行脚药草商】上菜了《美味佳肴》，获得了【行脚药草商】（客流+4）！', 850);
-        await pokeSay('巴鲁克 选择了结束回合。', 620);
-        hidePoke();
-        await playVN([
-          { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', text: '“可恶，刷完还是没有满意的贵宾……算了，随手做道菜拿个凑数的吧。”' },
-          { side: 'player', name: '你 · 见习厨师', avatar: '👨‍🍳', text: '“太好了！我提前把【微服大小姐】预约了下来！现在把刚出锅的《月光葱爆肉》端给她，就赢定啦！”' }
-        ]);
-        state.activeMidTab = 'reserved';
-        state.coachIdx = 19;
-        return;
-      }
-      // 1. Prep phase
-      const drawn = state.turn > 1 ? drawFor('enemy', 2) : 0;
-      state.enemyStamina = 0;
-      if (state.enemySkillCooldown > 0) state.enemySkillCooldown--;
-      state.enemyOwnedCustomers.forEach(c => { c.rested = false; });
-      state.enemyCookware.forEach(cw => {
-        if (cw.frozen > 0) cw.frozen--;
-        if (!cw.dish && cw.staged.length === 0 && cw.frozen === 0) cw.rested = false;
-      });
-      refillHall();
-      if (drawn > 0) { SFX.click(); await pokeSay(`${eName} 抽了 ${drawn} 张牌！`); }
-
-      // Helper: try to serve already-cooked dishes to reachable customers (checks satiety & remReq!)
-      const getTargets = () => [
-        ...state.enemyReservedCustomers.map(c => ({ c, zone: 'eres' })),
-        ...state.hall.map(c => ({ c, zone: 'hall' }))
-      ].filter(({ c }) => !c.isVagabond && (c.eaten || 0) < c.satiety)
-       .sort((a, b) => effTraffic(b.c) - effTraffic(a.c));
-
-      async function tryServeEnemyDishes() {
-        let servedAny = false;
-        const targets = getTargets();
-        for (const cw of state.enemyCookware) {
-          if (!cw.dish) continue;
-          const match = targets.find(({ c }) => (c.eaten || 0) < c.satiety && remReqOf(c) <= cw.dish.total);
-          if (!match) continue;
-          const t = match.c;
-          const dName = cw.dish.name;
-          const dVal = cw.dish.total;
-          t.eaten = (t.eaten || 0) + 1;
-          t.fedDelic = (t.fedDelic || 0) + dVal;
-          cw.dish.ingredients.forEach(i => state.enemyDiscard.push(i));
-          const extraDraw = cw.dish.drawOnServe || 0;
-          const hb = cw.dish.hallTrafficBuff || 0;
-          const exTraf = cw.dish.trafficBonus || 0;
-          cw.dish = null;
-          cw.rested = true;
-          servedAny = true;
-
-          if (match.zone === 'hall') state.hall = state.hall.filter(x => x.uid !== t.uid);
-          else state.enemyReservedCustomers = state.enemyReservedCustomers.filter(x => x.uid !== t.uid);
-          const got = effTraffic(t);
-          state.enemyOwnedCustomers.push({ ...t, traffic: got, rested: false, eaten: 0, fedDelic: 0 });
-          state.enemyBonusTraffic += exTraf;
-          state.enemyGold += t.gold || 0;
-          const idx = targets.indexOf(match);
-          if (idx >= 0) targets.splice(idx, 1);
-
-          SFX.serve();
-          await pokeSay(`${eName} 向【${t.name}】上菜了${dName}（美味${dVal}），获得了【${t.name}】（客流+${got}）！`, 820);
-          if (extraDraw > 0) { drawFor('enemy', extraDraw); await pokeSay(`因为${dName}的效果，${eName}抽了 ${extraDraw} 张牌！`, 620); }
-          if (hb > 0) { state.hall.forEach(hc => { if (!hc.isVagabond) hc.traffic += hb; }); await pokeSay(`因为${dName}的效果，大厅顾客客流量+${hb}！`, 620); }
-          if (exTraf > 0) await pokeSay(`因为${dName}的效果，${eName}额外客流量+${exTraf}！`, 620);
-        }
-        return servedAny;
-      }
-
-      // First: serve any dishes already waiting in cookware
-      await tryServeEnemyDishes();
-
-      // 2. SMART ENEMY AI: enumerate raw serves, all cookware combos (1..cap), abilities, and rich fallback directions
-      const targetsNow = getTargets();
-      const readyCws = state.enemyCookware.filter(cw => !cw.frozen && !cw.rested && !cw.dish && cw.staged.length === 0);
-      const handIngs = state.enemyHand.filter(c => c.kind === 'ingredient' && c.costType !== 'discard');
-
-      const calcMaxStaFor = (chosenUids) => {
-        const restSta = state.enemyOwnedCustomers.filter(c => !c.rested).length;
-        const medSta = state.enemyHand.filter(c => c.kind === 'ability' && c.id === 'meditate').length * 2;
-        const discardable = state.enemyHand.filter(c => c.kind === 'ingredient' && c.costType !== 'discard' && !chosenUids.has(c.uid)).length;
-        return state.enemyStamina + restSta + medSta + discardable * 2;
-      };
-
-      const ensureEnemyStamina = async (targetSta, protectedUids = new Set()) => {
-        if (state.enemyStamina >= targetSta) return;
-        // 2a. Free 0-cost meditate first
-        for (let i = state.enemyHand.length - 1; i >= 0 && state.enemyStamina < targetSta; i--) {
-          const c = state.enemyHand[i];
-          if (c.kind === 'ability' && c.id === 'meditate') {
-            state.enemyHand.splice(i, 1); state.enemyDiscard.push(c);
-            state.enemyStamina += 2;
-            SFX.coin();
-            await pokeSay(`${eName} 发动了【冥想沉淀】，获得了 2 点精力！`, 560);
-          }
-        }
-        // 2b. Rest owned customers (+1⚡ each, no card loss)
-        for (const c of state.enemyOwnedCustomers) {
-          if (state.enemyStamina >= targetSta) break;
-          if (!c.rested) {
-            c.rested = true;
-            state.enemyStamina += 1;
-            SFX.coin();
-            await pokeSay(`${eName} 休息了【${c.name}】，获得了 1 点精力！`, 500);
-          }
-        }
-        // 2c. Discard weakest unprotected ingredients (+2⚡ each)
-        while (state.enemyStamina < targetSta) {
-          let weakIdx = -1, weakScore = 999;
-          state.enemyHand.forEach((c, idx) => {
-            if (c.kind === 'ingredient' && !protectedUids.has(c.uid) && c.costType !== 'discard') {
-              const v = (c.baseVal || 0) + (c.cookBonus || 0) - (c.cost || 0) * 0.5;
-              if (v < weakScore) { weakScore = v; weakIdx = idx; }
-            }
-          });
-          if (weakIdx === -1) break;
-          const [dropped] = state.enemyHand.splice(weakIdx, 1);
-          state.enemyDiscard.push(dropped);
-          state.enemyStamina += 2;
-          SFX.coin();
-          await pokeSay(`${eName} 丢弃了【${dropped.name}】，获得了 2 点精力！`, 540);
-        }
-      };
-
-      const canRunSignatureSkill = () => {
-        if (state.enemySkillCooldown > 0) return false;
-        const st = state.enemy.stage;
-        if (st === 1 && !hasVagabond()) return true;
-        if (st === 2 && !state.playerHallHalved) return true;
-        if (st === 3 && state.enemyHand.length <= 6) return true;
-        if (st === 4 && state.cookware.some(cw => cw.frozen === 0 && !cw.dish)) return true;
-        if (st === 5 && state.hall.length > 0 && state.enemyReservedCustomers.length < 3) return true;
-        return false;
-      };
-
-      const executeSignatureSkill = async () => {
-        const sk = state.enemy.skill;
-        if (state.enemyStamina < sk.cost) return false;
-        const st = state.enemy.stage;
-        if (st === 1 && !hasVagabond()) {
-          state.enemyStamina -= sk.cost; state.enemySkillCooldown = 2;
-          state.hall.unshift({ ...VAGABOND_CARD, uid: nextUid('cus'), rested: false, eaten: 0, fedDelic: 0 });
-          if (state.hall.length > 6) state.hall.pop();
-          SFX.enemy();
-          await pokeSay(`${eName} 发动了【${sk.name}】！将【流浪汉】加入了大厅！`, 820);
-          return true;
-        }
-        if (st === 2 && !state.playerHallHalved) {
-          state.enemyStamina -= sk.cost; state.enemySkillCooldown = 2;
-          state.playerHallHalved = true;
-          SFX.enemy();
-          await pokeSay(`${eName} 发动了【${sk.name}】！下个你的回合，大厅顾客客流量减半！`, 860);
-          return true;
-        }
-        if (st === 3) {
-          state.enemyStamina -= sk.cost; state.enemySkillCooldown = 1;
-          const lv = Math.random() < 0.45 ? 2 : 1;
-          const m = shuffle(MONSTER_POOLS[lv])[0];
-          state.enemyHand.push({ ...m, uid: nextUid('em'), kind: 'ingredient', cost: 0, costType: 'stamina', isLoot: true });
-          SFX.huntWin();
-          await pokeSay(`${eName} 发动了【${sk.name}】！捕获了【${m.name}】加入手牌！`, 820);
-          return true;
-        }
-        if (st === 4) {
-          const tcw = state.cookware.find(cw => cw.frozen === 0 && !cw.dish);
-          if (tcw) {
-            state.enemyStamina -= sk.cost; state.enemySkillCooldown = 2;
-            tcw.frozen = 1;
-            SFX.poison();
-            await pokeSay(`${eName} 发动了【${sk.name}】！冻结了你的【${tcw.name}】1回合！`, 820);
-            return true;
-          }
-        }
-        if (st === 5 && state.hall.length > 0 && state.enemyReservedCustomers.length < 3) {
-          state.enemyStamina -= sk.cost; state.enemySkillCooldown = 2;
-          let bestIdx = 0;
-          state.hall.forEach((c, i) => { if (c.traffic > state.hall[bestIdx].traffic) bestIdx = i; });
-          const [taken] = state.hall.splice(bestIdx, 1);
-          state.enemyReservedCustomers.push(taken);
-          refillHall();
-          SFX.enemy();
-          await pokeSay(`${eName} 发动了【${sk.name}】！将【${taken.name}】划入了自己的预约席！`, 820);
-          return true;
-        }
-        return false;
-      };
-
-      // Generate all 1..maxLen subsets of hand ingredients
-      const buildCombos = (arr, maxLen) => {
-        const res = [];
-        const lim = Math.min(arr.length, maxLen);
-        const dfs = (start, cur) => {
-          if (cur.length > 0) res.push(cur.slice());
-          if (cur.length === lim) return;
-          for (let i = start; i < arr.length; i++) {
-            cur.push(arr[i]);
-            dfs(i + 1, cur);
-            cur.pop();
-          }
-        };
-        dfs(0, []);
-        return res;
-      };
-
-      // Collect candidate plans (direct raw serves + cookware combos across ALL ready cookware)
-      const plans = [];
-      // 2.1 Direct raw serves (saves cookware stamina!)
-      for (const ing of handIngs) {
-        if (ing.rawPoison || ing.id === 'rock_boar' || ing.id === 'glow_shroom') continue;
-        const val = ing.baseVal || 0;
-        if (val <= 0) continue;
-        const cost = ing.cost || 0;
-        const uidSet = new Set([ing.uid]);
-        if (calcMaxStaFor(uidSet) < cost) continue;
-        for (const { c, zone } of targetsNow) {
-          if (remReqOf(c) <= val && (c.eaten || 0) < c.satiety) {
-            const score = effTraffic(c) * 3.1
-              + (ing.freeRawSatiety ? 4 : 0)
-              + (ing.drawOnServe || 0) * 2.2
-              + (ing.staminaOnServe || 0) * 1.8
-              + (ing.trafficBonusOnServe || 0) * 2.5
-              - cost * 1.0 + 1.5; // slight bonus for saving cookware
-            plans.push({ type: 'raw', ing, target: c, zone, neededSta: cost, protectedUids: uidSet, score });
-          }
-        }
-      }
-      // 2.2 Cooked dishes across every ready cookware & every 1..cap combo
-      if (readyCws.length > 0 && handIngs.length > 0 && targetsNow.length > 0) {
-        const capPool = handIngs.slice(0, 7); // keep search instant even with large hand
-        for (const cw of readyCws) {
-          const combos = buildCombos(capPool, cw.cap);
-          for (const ings of combos) {
-            const totalCost = ings.reduce((s, x) => s + (x.cost || 0), 0) + cw.cost;
-            const uidSet = new Set(ings.map(x => x.uid));
-            if (calcMaxStaFor(uidSet) < totalCost) continue;
-            const dish = evaluateCookGroup(ings, cw);
-            if (dish.isPoison) continue;
-            for (const { c, zone } of targetsNow) {
-              if (remReqOf(c) <= dish.total && (c.eaten || 0) < c.satiety) {
-                const over = Math.max(0, dish.total - remReqOf(c));
-                const score = effTraffic(c) * 3.0
-                  + (dish.trafficBonus || 0) * 2.6
-                  + (dish.drawOnServe || 0) * 2.2
-                  + (dish.hallTrafficBuff || 0) * 3.0
-                  - totalCost * 1.05
-                  - ings.length * 0.55
-                  - over * 0.25;
-                plans.push({ type: 'cook', cw, ings, dish, target: c, zone, neededSta: totalCost, protectedUids: uidSet, score });
-              }
-            }
-          }
-        }
-      }
-
-      plans.sort((a, b) => b.score - a.score);
-      // Slight personality variety: Stage 2 occasionally picks the 2nd-best valid line; higher stages play sharper
-      let bestPlan = null;
-      if (plans.length > 0) {
-        const pickIdx = (state.enemy.stage === 2 && plans.length > 1 && Math.random() < 0.25) ? 1 : 0;
-        bestPlan = plans[pickIdx];
-      }
-
-      const sk = state.enemy.skill;
-      let wantSkill = canRunSignatureSkill() && Math.random() < (state.enemy.stage === 2 ? 0.6 : 0.72);
-      // Ensure Vagabond/skill happens first if affordable alongside plan, or drop skill if it would break bestPlan
-      if (wantSkill && bestPlan) {
-        if (calcMaxStaFor(bestPlan.protectedUids) < bestPlan.neededSta + sk.cost) wantSkill = false;
-      }
-
-      if (bestPlan) {
-        const goalSta = bestPlan.neededSta + (wantSkill ? sk.cost : 0);
-        await ensureEnemyStamina(goalSta, bestPlan.protectedUids);
-        if (wantSkill && state.enemyStamina >= sk.cost) {
-          await executeSignatureSkill();
-        }
-        if (bestPlan.type === 'raw' && state.enemyStamina >= bestPlan.neededSta) {
-          const ing = bestPlan.ing;
-          const t = bestPlan.target;
-          state.enemyStamina -= (ing.cost || 0);
-          state.enemyHand = state.enemyHand.filter(c => c.uid !== ing.uid);
-          state.enemyDiscard.push(ing);
-          if (bestPlan.zone === 'hall') state.hall = state.hall.filter(x => x.uid !== t.uid);
-          else state.enemyReservedCustomers = state.enemyReservedCustomers.filter(x => x.uid !== t.uid);
-          const got = effTraffic(t);
-          state.enemyOwnedCustomers.push({ ...t, traffic: got, rested: false, eaten: 0, fedDelic: 0 });
-          state.enemyBonusTraffic += (ing.trafficBonusOnServe || 0);
-          state.enemyGold += t.gold || 0;
-          if (ing.drawOnServe) drawFor('enemy', ing.drawOnServe);
-          if (ing.staminaOnServe) state.enemyStamina += ing.staminaOnServe;
-          SFX.serve();
-          await pokeSay(`${eName} 直接用【${ing.name}】满足了【${t.name}】（客流+${got}）！`, 820);
-        } else if (bestPlan.type === 'cook' && state.enemyStamina >= bestPlan.neededSta) {
-          for (const ing of bestPlan.ings) {
-            state.enemyStamina -= (ing.cost || 0);
-            state.enemyHand = state.enemyHand.filter(c => c.uid !== ing.uid);
-            bestPlan.cw.staged.push(ing);
-            SFX.click();
-            await pokeSay(`${eName} 将【${ing.name}】放入了【${bestPlan.cw.name}】（付${ing.cost || 0}⚡）！`, 540);
-          }
-          state.enemyStamina -= bestPlan.cw.cost;
-          bestPlan.cw.dish = evaluateCookGroup(bestPlan.cw.staged, bestPlan.cw);
-          bestPlan.cw.staged = [];
-          SFX.cook();
-          await pokeSay(`${eName} 使用【${bestPlan.cw.name}】烹饪出了${bestPlan.cw.dish.name}（美味${bestPlan.cw.dish.total}）！`, 760);
-          await tryServeEnemyDishes();
-        }
-      } else {
-        // 3. NO optimal 1-turn capture: randomly choose a rich strategic direction!
-        const options = [];
-        if (canRunSignatureSkill() && calcMaxStaFor(new Set()) >= sk.cost) options.push('skill', 'skill');
-        if (state.hall.some(c => !c.isVagabond) && state.enemyReservedCustomers.length < 3 && calcMaxStaFor(new Set()) >= 1) options.push('reserve', 'reserve');
-        if (state.customerDeck.length > 0 && calcMaxStaFor(new Set()) >= 1) options.push('refresh');
-        const usefulAbility = state.enemyHand.find(c => c.kind === 'ability' && c.id !== 'meditate' && calcMaxStaFor(new Set([c.uid])) >= (c.cost || 0));
-        if (usefulAbility) options.push('ability');
-        // Pre-cook a dish for next turn!
-        let preCookPlan = null;
-        if (readyCws.length > 0 && handIngs.length > 0) {
-          const cw = readyCws.slice().sort((a, b) => a.cost - b.cost)[0];
-          const safeIngs = handIngs.filter(x => !x.rawPoison && x.id !== 'rock_boar').sort((a, b) => ((b.baseVal || 0) + (b.cookBonus || 0)) - ((a.baseVal || 0) + (a.cookBonus || 0)));
-          const pick = safeIngs.slice(0, Math.min(cw.cap, safeIngs.length, 2));
-          if (pick.length > 0) {
-            const pSet = new Set(pick.map(x => x.uid));
-            const pCost = pick.reduce((s, x) => s + (x.cost || 0), 0) + cw.cost;
-            const pDish = evaluateCookGroup(pick, cw);
-            if (!pDish.isPoison && calcMaxStaFor(pSet) >= pCost) {
-              preCookPlan = { cw, ings: pick, cost: pCost, uidSet: pSet };
-              options.push('prestage', 'prestage');
-            }
-          }
-        }
-        options.push('save');
-
-        const choice = options[Math.floor(Math.random() * options.length)];
-        if (choice === 'skill') {
-          await ensureEnemyStamina(sk.cost, new Set());
-          await executeSignatureSkill();
-        } else if (choice === 'reserve') {
-          await ensureEnemyStamina(1, new Set());
-          if (state.enemyStamina >= 1) {
-            const cands = state.hall.filter(c => !c.isVagabond).sort((a, b) => effTraffic(b) - effTraffic(a));
-            if (cands.length) {
-              const target = cands[0];
-              state.enemyStamina -= 1;
-              state.hall = state.hall.filter(x => x.uid !== target.uid);
-              state.enemyReservedCustomers.push(target);
-              refillHall();
-              SFX.click();
-              await pokeSay(`${eName} 花费 1⚡ 预约了【${target.name}】（客流${target.traffic}），防止被你抢走！`, 820);
-            }
-          }
-        } else if (choice === 'refresh') {
-          await ensureEnemyStamina(1, new Set());
-          if (state.enemyStamina >= 1 && state.customerDeck.length > 0) {
-            state.enemyStamina -= 1;
-            state.hall = [];
-            refillHall();
-            SFX.click();
-            await pokeSay(`${eName} 嫌大厅客人太弱，花费 1⚡ 刷新了大厅！`, 820);
-          }
-        } else if (choice === 'ability' && usefulAbility) {
-          await ensureEnemyStamina(usefulAbility.cost || 0, new Set([usefulAbility.uid]));
-          if (state.enemyStamina >= (usefulAbility.cost || 0)) {
-            state.enemyStamina -= (usefulAbility.cost || 0);
-            state.enemyHand = state.enemyHand.filter(x => x.uid !== usefulAbility.uid);
-            state.enemyDiscard.push(usefulAbility);
-            if (usefulAbility.id === 'guild_supply') { drawFor('enemy', 2); await pokeSay(`${eName} 发动【${usefulAbility.name}】，抽了 2 张牌！`, 720); }
-            else if (usefulAbility.id === 'forage_fruit') {
-              const plant = state.enemyDeck.find(x => x.kind === 'ingredient' && (x.tags || []).includes('植物'));
-              if (plant) { state.enemyDeck = state.enemyDeck.filter(x => x.uid !== plant.uid); state.enemyHand.push(plant); await pokeSay(`${eName} 发动【${usefulAbility.name}】，找到了【${plant.name}】！`, 720); }
-              else { drawFor('enemy', 1); await pokeSay(`${eName} 发动【${usefulAbility.name}】，抽了 1 张牌！`, 720); }
-            } else if (usefulAbility.id === 'bard_call' && state.customerDeck.length > 0) {
-              const nc = state.customerDeck.shift();
-              if (state.hall.length >= 6) state.hall.pop();
-              state.hall.unshift(nc);
-              await pokeSay(`${eName} 发动【${usefulAbility.name}】，招徕了【${nc.name}】进入大厅！`, 760);
-            } else if (usefulAbility.id === 'hunter_instinct') {
-              state.enemyStamina += 1; drawFor('enemy', 1);
-              await pokeSay(`${eName} 发动【${usefulAbility.name}】，获得 1⚡ 并抽 1 张牌！`, 720);
-            }
-          }
-        } else if (choice === 'prestage' && preCookPlan) {
-          await ensureEnemyStamina(preCookPlan.cost, preCookPlan.uidSet);
-          if (state.enemyStamina >= preCookPlan.cost) {
-            for (const ing of preCookPlan.ings) {
-              state.enemyStamina -= (ing.cost || 0);
-              state.enemyHand = state.enemyHand.filter(c => c.uid !== ing.uid);
-              preCookPlan.cw.staged.push(ing);
-              SFX.click();
-              await pokeSay(`${eName} 将【${ing.name}】放入了【${preCookPlan.cw.name}】（备菜）！`, 540);
-            }
-            state.enemyStamina -= preCookPlan.cw.cost;
-            preCookPlan.cw.dish = evaluateCookGroup(preCookPlan.cw.staged, preCookPlan.cw);
-            preCookPlan.cw.staged = [];
-            SFX.cook();
-            await pokeSay(`${eName} 提前用【${preCookPlan.cw.name}】备好了${preCookPlan.cw.dish.name}（美味${preCookPlan.cw.dish.total}）留到下回合！`, 820);
-          }
-        } else {
-          await pokeSay(`${eName} 暂时按兵不动，保留手牌蓄势待发。`, 650);
-        }
-      }
-
-      resetPartialFeeding();
-      refillHall();
-      await pokeSay(`${eName} 选择了结束回合。`, 580);
-    }
-
-    // ==================== PLAYER ACTIONS ====================
-    const getSelectedHand = () => state.hand.filter(c => state.selectedHandIds.includes(c.uid));
-    const getSelectedCustomer = () => {
-      if (!state.selectedCustomerId) return null;
-      if (state.selectedCustomerZone === 'hall') return state.hall.find(c => c.uid === state.selectedCustomerId);
-      if (state.selectedCustomerZone === 'reserved') return state.reservedCustomers.find(c => c.uid === state.selectedCustomerId);
-      return null;
-    };
-
-    function showCustomerDetail(c) {
-      if (!c) { state.detailStripHtml = ''; return; }
-      const eff = effTraffic(c);
-      const rem = remReqOf(c);
-      state.detailStripHtml = `<strong class="text-amber-200">${c.icon} ${c.name}</strong> · 客流 <strong class="text-emerald-300">${eff}</strong> · 要求 <strong class="text-amber-300">${rem}/${c.req}</strong> · 饱腹 <strong>${c.eaten || 0}/${c.satiety}</strong> · 💰${(c.gold ?? 0)}<div class="text-amber-50/90 mt-0.5">${fmtText(c.effect || '无。')}</div>${fmtFlavor(c.flavorText)}`;
-    }
-
-    function showCardDetail(c) {
-      if (!c) { state.detailStripHtml = ''; return; }
-      if (c.kind === 'ability') {
-        state.detailStripHtml = `<strong class="text-sky-300">${c.icon} ${c.name}</strong>（能力 · ${c.cost}精力）<br/><span class="text-amber-100/85">${fmtText(c.effect || '无。')}</span>`;
-      } else {
-        const costLabel = c.costType === 'discard' ? '弃1手牌' : `消耗 ${c.cost || 0}⚡`;
-        state.detailStripHtml = `<strong class="text-amber-200">${c.icon} ${c.name}</strong>（${c.flavor} · ${costLabel} · 美味 ${c.baseVal}+${c.cookBonus} · ${(c.tags || []).join('/')}）<div class="text-amber-50/90 mt-0.5">${fmtText(c.effect || '无。')}</div>${fmtFlavor(c.flavorText)}`;
-      }
-    }
-
-    function discardSelectedForStamina() {
-      const ings = getSelectedHand().filter(c => c.kind === 'ingredient');
-      if (!ings.length) return;
-      ings.forEach(c => {
-        state.hand = state.hand.filter(x => x.uid !== c.uid);
-        state.discard.push(c);
-      });
-      const gain = ings.length * 2;
-      state.stamina += gain;
-      state.selectedHandIds = [];
-      state.detailStripHtml = '';
-      SFX.coin();
-      showToast(`弃 ${ings.length} 张食材，获得 +${gain} 精力！`, 'amber');
-      advanceCoach(9); advanceCoach(15);
-      if (state.tutorialActive && state.stage === 1 && state.tutorialStep === 0) state.tutorialStep = 1;
-      render();
-    }
-
-    function stageSelectedToCookware(cwId) {
-      const cw = state.cookware.find(x => x.id === cwId);
-      if (!cw || cw.rested || cw.frozen > 0 || cw.dish) return;
-      const sel = getSelectedHand().filter(c => c.kind === 'ingredient');
-      if (!sel.length) { showToast('请先选中手牌食材！', 'rose'); return; }
-      const space = cw.cap - cw.staged.length;
-      if (sel.length > space) { showToast(`${cw.name} 仅剩 ${space} 个空位！`, 'rose'); return; }
-
-      // Pay each ingredient's own usage stamina cost (no extra cookware staging fee)
-      const ingStamina = sel.reduce((sum, c) => sum + (c.cost || 0), 0);
-      if (state.stamina < ingStamina) {
-        showToast(`精力不足！投入所选食材需消耗 ${ingStamina} 精力。`, 'rose');
-        return;
-      }
-      state.stamina -= ingStamina;
-      sel.forEach(c => {
-        state.hand = state.hand.filter(x => x.uid !== c.uid);
-        cw.staged.push(c);
-      });
-      state.selectedHandIds = [];
-      state.detailStripHtml = '';
-      SFX.click();
-      showToast(`已投入 ${cw.name}（付食材费 ${ingStamina}⚡）`, 'amber');
-      if (state.isScriptedTut && state.coachIdx === 12) { state.activeMidTab = 'kitchen'; }
-      advanceCoach(12);
-      if (state.tutorialActive && state.stage === 1 && state.tutorialStep <= 1) state.tutorialStep = 2;
-      render();
-    }
-
-    function cookInCookware(cwId) {
-      const cw = state.cookware.find(x => x.id === cwId);
-      if (!cw || cw.rested || cw.frozen > 0 || cw.dish || !cw.staged.length) return;
-      if (state.stamina < cw.cost) { showToast(`精力不足！烹饪需要 ${cw.cost} 精力。`, 'rose'); return; }
-      const discardNeeded = cw.staged.filter(i => i.costType === 'discard').length;
-      if (state.hand.length < discardNeeded) { showToast(`手牌不足！秘盐烹饪需弃置 ${discardNeeded} 张手牌。`, 'rose'); return; }
-
-      state.stamina -= cw.cost;
-      for (let i = 0; i < discardNeeded; i++) {
-        const d = state.hand.pop();
-        if (d) state.discard.push(d);
-      }
-      cw.dish = evaluateCookGroup(cw.staged, cw);
-      cw.staged = [];
-      SFX.cook();
-      showToast(cw.dish.isPoison ? `⚠️ ${cw.dish.name} 含毒！` : `✨ 出锅：${cw.dish.name}（美味 ${cw.dish.total}）`, cw.dish.isPoison ? 'purple' : 'emerald');
-      if (cw.dish.triggers && cw.dish.triggers.length) {
-        cw.dish.triggers.forEach(t => { showToast(`✨ ${t}`, 'amber'); addLog(t); });
-      }
-      addLog(`${cw.name} 烹饪出 ${cw.dish.name}（美味 ${cw.dish.total}）。`);
-      advanceCoach(13);
-      if (state.tutorialActive && state.stage === 1 && state.tutorialStep <= 2) state.tutorialStep = 3;
-      render();
-    }
-
-    function returnStaged(cwId) {
-      const cw = state.cookware.find(x => x.id === cwId);
-      if (!cw || cw.dish || !cw.staged.length) return;
-      let refund = 0;
-      cw.staged.forEach(c => { refund += (c.cost || 0); state.hand.push(c); });
-      state.stamina += refund;
-      cw.staged = [];
-      SFX.click();
-      if (refund > 0) showToast(`已取回食材并退还 ${refund}⚡`, 'amber');
-      render();
-    }
-
-    function useCookwareSkill(cwId) {
-      const cw = state.cookware.find(x => x.id === cwId);
-      if (!cw || cw.rested || cw.frozen > 0 || cw.dish) return;
-      if (cw.id === 'wok') {
-        if (!state.customerDeck.length) { showToast('顾客牌堆已空！', 'rose'); return; }
-        cw.rested = true;
-        if (state.hall.length >= 6) state.hall.pop();
-        state.hall.push(state.customerDeck.pop());
-        SFX.coin();
-        showToast('黑铁炒锅休息：拉来 1 位新顾客！', 'emerald');
-        closeModal(); render();
-      } else if (cw.id === 'grill') {
-        if (state.stamina < 2) { showToast('精力不足！发动【矮人烤架】需要支付2精力。', 'rose'); return; }
-        const ings = state.discard.filter(c => c.kind === 'ingredient');
-        if (!ings.length) { showToast('弃牌堆没有食材！', 'rose'); return; }
-        closeModal();
-        openCardPickerModal('矮人烤架（休息并付2⚡）· 召回并直接烹饪', ings, (picked) => {
-          state.stamina -= 2;
-          state.discard = state.discard.filter(c => c.uid !== picked.uid);
-          cw.dish = evaluateCookGroup([picked], cw);
-          cw.staged = [];
-          cw.rested = true;
-          SFX.cook();
-          const msg = `因为【矮人烤架】的效果，召回【${picked.name}】并直接烹饪出${cw.dish.name}（美味${cw.dish.total}）！`;
-          showToast(`🔥 ${msg}`, 'emerald');
-          addLog(msg);
-          render();
-        });
-      }
-    }
-
-    function serveToSelected(dishCwId = null) {
-      const target = getSelectedCustomer();
-      if (!target) { showToast('请先选中 1 位顾客！', 'rose'); return; }
-
-      const dishes = [];
-      if (dishCwId) {
-        const cw = state.cookware.find(x => x.id === dishCwId);
-        if (cw && cw.dish) dishes.push({ cw, dish: cw.dish });
-      } else {
-        const ready = state.cookware.filter(x => x.dish);
-        if (!getSelectedHand().filter(c => c.kind === 'ingredient').length && ready.length) {
-          dishes.push({ cw: ready[0], dish: ready[0].dish });
-        }
-      }
-      const rawIngs = getSelectedHand().filter(c => c.kind === 'ingredient');
-      if (!dishes.length && !rawIngs.length) { showToast('请先选菜肴或食材！', 'rose'); return; }
-
-      const addSat = dishes.length + rawIngs.filter(c => !c.freeRawSatiety).length;
-      const eaten = target.eaten || 0;
-      if (addSat > 0 && eaten >= target.satiety) {
-        showToast(`${target.name} 已吃饱（${eaten}/${target.satiety}）！`, 'rose'); return;
-      }
-      if (addSat > target.satiety - eaten) {
-        showToast(`饱腹圈不足！还剩 ${target.satiety - eaten} 个空圈。`, 'rose'); return;
-      }
-      // Pay raw ingredient usage cost
-      const rawStaCost = rawIngs.reduce((s, c) => s + (c.cost || 0), 0);
-      const rawDiscardCost = rawIngs.filter(c => c.costType === 'discard').length;
-      if (state.stamina < rawStaCost) {
-        showToast(`精力不足！直接使用食材需要 ${rawStaCost} 精力。`, 'rose'); return;
-      }
-      if ((state.hand.length - rawIngs.length) < rawDiscardCost) {
-        showToast(`手牌不足！使用秘盐需弃置 ${rawDiscardCost} 张手牌。`, 'rose'); return;
-      }
-      state.stamina -= rawStaCost;
-
-      let totalDelic = 0, poison = false, poisonSrc = '', draw = 0, sta = 0, exTraf = 0, exGold = 0, dbl = false, hallBuff = 0, purge = false;
-      const names = [];
-      const effectMsgs = [];
-      dishes.forEach(({ cw, dish }) => {
-        names.push(dish.name); totalDelic += dish.total;
-        if (dish.isPoison) { poison = true; poisonSrc = dish.name; }
-        draw += dish.drawOnServe || 0; sta += dish.staminaOnServe || 0;
-        exTraf += dish.trafficBonus || 0; exGold += dish.goldBonus || 0;
-        if (dish.doubleGold) { dbl = true; effectMsgs.push('因为【精灵秘盐】的效果，资金翻倍'); }
-        if (dish.hallTrafficBuff) { hallBuff += dish.hallTrafficBuff; effectMsgs.push(`因为${dish.name}的效果，大厅客流量+${dish.hallTrafficBuff}`); }
-        if (dish.drawOnServe) effectMsgs.push(`因为${dish.name}或厨具效果，抽${dish.drawOnServe}张牌`);
-        if (dish.staminaOnServe) effectMsgs.push(`因为${dish.name}的效果，获得${dish.staminaOnServe}精力`);
-        if (dish.trafficBonus) effectMsgs.push(`因为${dish.name}的效果，客流量+${dish.trafficBonus}`);
-        if (dish.goldBonus) effectMsgs.push(`因为${dish.name}的效果，资金+${dish.goldBonus}`);
-        if (dish.purgeHall) { purge = true; effectMsgs.push(`因为${dish.name}的效果，弃掉大厅所有流浪汉`); }
-        if (dish.searchAnimalOnServe) {
-          const animals = state.deck.filter(x => x.kind === 'ingredient' && x.tags.includes('动物'));
-          if (animals.length) {
-            const pick = animals[Math.floor(Math.random() * animals.length)];
-            state.deck = state.deck.filter(x => x.uid !== pick.uid);
-            state.hand.push(pick);
-            effectMsgs.push(`因为【岩甲野猪】的效果，从牌组将【${pick.name}】加入手牌`);
-          }
-        }
-        dish.ingredients.forEach(i => state.discard.push(i));
-        cw.dish = null; cw.rested = true;
-      });
-      rawIngs.forEach(ing => {
-        names.push(ing.name);
-        if (ing.rawPoison || (ing.rawPoisonChance && Math.random() < ing.rawPoisonChance)) {
-          poison = true; poisonSrc = ing.name;
-        }
-        totalDelic += ing.baseVal || 0;
-        if (ing.freeRawSatiety) effectMsgs.push(`因为【${ing.name}】的效果，不占饱腹度`);
-        if (ing.drawOnServe) { draw += ing.drawOnServe; effectMsgs.push(`因为【${ing.name}】的效果，抽${ing.drawOnServe}张牌`); }
-        if (ing.staminaOnServe) { sta += ing.staminaOnServe; effectMsgs.push(`因为【${ing.name}】的效果，获得${ing.staminaOnServe}精力`); }
-        if (ing.trafficBonusOnServe) { exTraf += ing.trafficBonusOnServe; effectMsgs.push(`因为【${ing.name}】的效果，客流量+${ing.trafficBonusOnServe}`); }
-        if (ing.goldBonusOnServe) { exGold += ing.goldBonusOnServe; effectMsgs.push(`因为【${ing.name}】的效果，资金+${ing.goldBonusOnServe}`); }
-        if (ing.purgeHall) { purge = true; effectMsgs.push(`因为【${ing.name}】的效果，弃掉大厅所有流浪汉`); }
-        state.hand = state.hand.filter(x => x.uid !== ing.uid);
-        state.discard.push(ing);
-      });
-      for (let i = 0; i < rawDiscardCost; i++) {
-        const d = state.hand.pop();
-        if (d) state.discard.push(d);
-      }
-      state.selectedHandIds = [];
-
-      if (poison) {
-        removeCustomer(target.uid, state.selectedCustomerZone);
-        state.selectedCustomerId = null; state.selectedCustomerZone = null; state.detailStripHtml = '';
-        SFX.poison();
-        const pMsg = `因为【${poisonSrc}】的中毒效果，弃掉了【${target.name}】！`;
-        showToast(`☠️ ${pMsg}`, 'purple');
-        addLog(pMsg, 'enemy');
-        render(); return;
-      }
-
-      if (draw) drawFor('player', draw);
-      if (sta) state.stamina += sta;
-      if (purge) { state.hall = state.hall.filter(c => !c.isVagabond); refillHall(); }
-      effectMsgs.forEach(m => { showToast(`✨ ${m}`, 'amber'); addLog(m); });
-
-      target.eaten = eaten + addSat;
-      target.fedDelic = (target.fedDelic || 0) + totalDelic;
-      target.pendingTraffic = (target.pendingTraffic || 0) + exTraf;
-      target.pendingGold = (target.pendingGold || 0) + exGold;
-      target.pendingDoubleGold = Boolean(target.pendingDoubleGold || dbl);
-      target.pendingHallBuff = (target.pendingHallBuff || 0) + hallBuff;
-
-      const rem = remReqOf(target);
-      if (rem > 0) {
-        SFX.cook();
-        showCustomerDetail(target);
-        const full = target.eaten >= target.satiety;
-        showToast(full ? `${target.name} 已吃饱仍差 ${rem} 美味，回合结束清零。` : `投喂 ${target.name} +${totalDelic}美味，还差 ${rem}。`, full ? 'purple' : 'amber');
-        addLog(`投喂 ${target.name}【${names.join('+')}】(+${totalDelic})，饱腹 ${target.eaten}/${target.satiety}，余求 ${rem}。`);
-        advanceCoach(2);
-        render(); return;
-      }
-
-      // Satisfied!
-      removeCustomer(target.uid, state.selectedCustomerZone);
-      const got = effTraffic(target);
-      state.ownedCustomers.push({ ...target, traffic: got, rested: false, eaten: 0, fedDelic: 0 });
-      state.bonusTraffic += target.pendingTraffic || 0;
-      let goldGain = (target.gold || 0) + (target.pendingGold || 0);
-      if (target.pendingDoubleGold) goldGain *= 2;
-      state.gold += goldGain;
-
-      let hb = target.pendingHallBuff || 0;
-      if (target.onServe === 'draw1') { drawFor('player', 1); showToast(`✨ 因为【${target.name}】的效果，抽1张牌！`, 'emerald'); addLog(`因为【${target.name}】的效果，抽1张牌。`); }
-      if (target.onServe === 'stamina1') { state.stamina += 1; showToast(`✨ 因为【${target.name}】的效果，获得1精力！`, 'emerald'); addLog(`因为【${target.name}】的效果，获得1精力。`); }
-      if (target.onServe === 'stamina2') { state.stamina += 2; showToast(`✨ 因为【${target.name}】的效果，获得2精力！`, 'emerald'); addLog(`因为【${target.name}】的效果，获得2精力。`); }
-      if (target.onServe === 'buffHall1') { hb += 1; showToast(`✨ 因为【${target.name}】的效果，大厅其他顾客客流量+1！`, 'emerald'); addLog(`因为【${target.name}】的效果，大厅其他顾客客流量+1。`); }
-      if (hb > 0) state.hall.forEach(c => { if (!c.isVagabond) c.traffic += hb; });
-
-      state.selectedCustomerId = null; state.selectedCustomerZone = null; state.detailStripHtml = '';
-      SFX.serve();
-      showToast(`🎉 满足 ${target.name}！客流+${got} 💰+${goldGain}`, 'emerald');
-      addLog(`满足 ${target.name}！客流+${got}，资金+${goldGain}。`);
-      if (state.isScriptedTut && state.tutPhase === 0 && target.id === 'c_traveler') {
-        state.tutPhase = 1;
-        state.tutorialStep = 1;
-        state.isEnemyActing = true;
-        render(); // Immediately remove purchased tut_c1 from the hall and update owned count!
-        (async () => {
-          await playVN([
-            { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', text: '“切！你的食材真是羸弱！光靠生吃小番茄可赢不了！”' },
-            { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', text: '“真正的厨师就得讲究烹饪！把食材放进厨具煮熟，不仅美味度暴涨，还能触发秘密食谱加成。”' }
-          ]);
-          state.hall.push({ uid: 'tut_c_gourmet', id: 'c_gourmet', name: '挑剔老饕', icon: '🧐', traffic: 7, satiety: 2, req: 5, gold: 20, eaten: 0, fedDelic: 0, effect: '无。', flavorText: '只吃热锅现做的佳肴。' });
-          SFX.click();
-          render(); // Show gourmet in hall before Baruk mentions him!
-          await playVN([
-            { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', highlight: ['#enemy-cookware-row', '[data-hall-id="tut_c_gourmet"]'], text: '“正好大厅来了位挑剔老饕，看老子用【黑铁炒锅】露一手！”' }
-          ]);
-          await pokeSay('大厅进入了高要求顾客【挑剔老饕】（要求美味5）！', 780);
-          const ec3 = state.enemyHand.find(x => x.uid === 'tut_ec3');
-          state.enemyHand = state.enemyHand.filter(x => x.uid !== 'tut_ec3');
-          if (ec3) state.enemyDiscard.push(ec3);
-          state.enemyStamina = 2;
-          SFX.coin();
-          await pokeSay('巴鲁克 丢弃了【蜜露番茄】，获得了 2 点精力！', 720);
-          const ec1 = state.enemyHand.find(x => x.uid === 'tut_ec1');
-          state.enemyHand = state.enemyHand.filter(x => x.uid !== 'tut_ec1');
-          state.enemyStamina = 1;
-          state.enemyCookware[0].staged = [ec1 || { icon: '🍗', name: '平原咕咕鸡' }];
-          SFX.click();
-          await pokeSay('巴鲁克 将【平原咕咕鸡】放入了【黑铁炒锅】（付1⚡）！', 720);
-          const ec2 = state.enemyHand.find(x => x.uid === 'tut_ec2');
-          state.enemyHand = state.enemyHand.filter(x => x.uid !== 'tut_ec2');
-          state.enemyCookware[0].staged.push(ec2 || { icon: '🌿', name: '月光葱' });
-          SFX.click();
-          await pokeSay('巴鲁克 将【月光葱】放入了【黑铁炒锅】（付0⚡）！', 720);
-          state.enemyStamina = 0;
-          const cookedIngs = state.enemyCookware[0].staged.slice();
-          state.enemyCookware[0].staged = [];
-          state.enemyCookware[0].dish = { name: '《月光葱爆肉》', total: 5, isPoison: false, ingredients: cookedIngs };
-          SFX.cook();
-          await pokeSay('巴鲁克 使用【黑铁炒锅】烹饪出了《月光葱爆肉》（美味5）！', 820);
-          state.hall = state.hall.filter(x => x.uid !== 'tut_c_gourmet');
-          state.enemyOwnedCustomers.push({ uid: 'tut_e_g', name: '挑剔老饕', icon: '🧐', traffic: 7, satiety: 2, req: 5, gold: 20, rested: false });
-          cookedIngs.forEach(i => state.enemyDiscard.push(i));
-          state.enemyCookware[0].dish = null; state.enemyCookware[0].rested = true;
-          SFX.serve();
-          await pokeSay('巴鲁克 向【挑剔老饕】上菜了《月光葱爆肉》，获得了【挑剔老饕】（客流+7）！', 880);
-          await pokeSay('巴鲁克 选择了结束回合。', 620);
-          hidePoke();
-          state.hand = [
-            { ...INGREDIENT_TEMPLATES.find(i => i.id === 'plains_chicken'), uid: 'tut_p_chk' },
-            { ...INGREDIENT_TEMPLATES.find(i => i.id === 'moon_scallion'), uid: 'tut_p_sc' },
-            { ...INGREDIENT_TEMPLATES.find(i => i.id === 'honey_berry'), uid: 'tut_p_tom2' },
-            { ...INGREDIENT_TEMPLATES.find(i => i.id === 'fire_ginger'), uid: 'tut_p_gin' }
-          ];
-          state.hall = [
-            { uid: 'tut_c_lady', id: 'c_princess', name: '微服大小姐', icon: '👑', traffic: 10, satiety: 2, req: 6, gold: 50, eaten: 0, fedDelic: 0, effect: '获得时：获得2精力。', flavorText: '只要一口热腾腾的鸡肉料理就会满意！' },
-            { uid: 'tut_c_w1', id: 'c_slime_hunter', name: '见习猎人', icon: '🗡️', traffic: 4, satiety: 2, req: 3, gold: 10, eaten: 0, fedDelic: 0, effect: '无。' }
-          ];
-          state.turn = 2;
-          state.stamina = 0;
-          state.ownedCustomers.forEach(c => { c.rested = false; });
-          hidePoke();
-          state.isEnemyActing = false;
-          await playVN([
-            { side: 'player', name: '你 · 见习厨师', avatar: '👨‍🍳', text: '“好强！一锅就把高要求的客人抢走了……但我手上现在没有精力值啊。”' },
-            { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', text: '“哈哈，连精力来源都不懂？刚刚赢得的客人可以【休息】给你 1 点精力，你也可以把多余的食材【吃掉】换 2 点精力！”' },
-            { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', text: '“顺便提醒你，要是做完菜没法立刻满足贵宾，花 1 点精力把他【预约】下来，别人就抢不走了！”' }
-          ]);
-          state.coachIdx = 6;
-          showToast('🎯 跟随黄色高亮框完成操作！', 'amber');
-          render();
-        })();
-        return;
-      }
-      if (checkWinLoss()) { render(); return; }
-      render();
-    }
-
-    function removeCustomer(uid, zone) {
-      if (zone === 'hall') state.hall = state.hall.filter(c => c.uid !== uid);
-      if (zone === 'reserved') state.reservedCustomers = state.reservedCustomers.filter(c => c.uid !== uid);
-    }
-
-    function refreshHallPaid() {
-      if (state.isEnemyActing || state.gameOver) return;
-      if (state.stamina < 1) { showToast('精力不足！刷新大厅需要1点精力。', 'rose'); return; }
-      if (!state.customerDeck.length) { showToast('顾客牌堆已空！', 'rose'); return; }
-      state.stamina -= 1;
-      state.hall.forEach(c => { c.eaten = 0; c.fedDelic = 0; state.customerDeck.unshift(c); });
-      state.hall = [];
-      state.customerDeck = shuffle(state.customerDeck);
-      refillHall();
-      state.selectedCustomerId = null; state.selectedCustomerZone = null; state.detailStripHtml = '';
-      SFX.coin();
-      showToast('🔄 花费1精力重置了大厅顾客！', 'amber');
-      addLog('花费1精力刷新了大厅顾客。');
-      render();
-    }
-
-    function reserveSelected() {
-      if (state.reservedCustomers.length >= 3 || state.stamina < 1) return;
-      const t = state.selectedCustomerZone === 'hall' ? state.hall.find(c => c.uid === state.selectedCustomerId) : null;
-      if (!t) return;
-      state.stamina -= 1;
-      state.hall = state.hall.filter(c => c.uid !== t.uid);
-      state.reservedCustomers.push(t);
-      state.selectedCustomerId = null; state.selectedCustomerZone = null; state.detailStripHtml = '';
-      SFX.coin();
-      showToast(`已预约 ${t.name}`, 'amber');
-      advanceCoach(17);
-      render();
-    }
-
-    function reserveBlind() {
-      if (state.reservedCustomers.length >= 3 || state.stamina < 1 || !state.customerDeck.length) return;
-      state.stamina -= 1;
-      const c = state.customerDeck.pop();
-      state.reservedCustomers.push(c);
-      SFX.coin();
-      showToast(`盲抽预约【${c.name}】`, 'amber');
-      render();
-    }
-
-    function playSelectedAbility() {
-      const sel = getSelectedHand();
-      if (sel.length !== 1 || sel[0].kind !== 'ability') return;
-      const card = sel[0];
-      if (state.stamina < card.cost) { showToast(`需要 ${card.cost} 精力！`, 'rose'); return; }
-      state.stamina -= card.cost;
-      state.hand = state.hand.filter(c => c.uid !== card.uid);
-      state.discard.push(card);
-      state.selectedHandIds = []; state.detailStripHtml = '';
-
-      if (card.id === 'meditate') { state.stamina += 2; SFX.coin(); showToast('冥想沉淀：+2精力！', 'amber'); render(); }
-      else if (card.id === 'guild_supply') { drawFor('player', 2); SFX.coin(); showToast('商会补货：抽2张！', 'emerald'); render(); }
-      else if (card.id === 'hunter_instinct') {
-        state.stamina += 1; drawFor('player', 1);
-        if (state.activeHuntMonster) damageMonster(1);
-        else { SFX.coin(); showToast('猎手直觉：+1精力抽1张！', 'emerald'); }
-        render();
-      } else if (card.id === 'forage_fruit') {
-        const top = state.deck.slice(-5).filter(c => c.kind === 'ingredient' && c.tags.includes('植物'));
-        if (!top.length) { drawFor('player', 1); showToast('无植物，改为抽1张！', 'amber'); render(); return; }
-        openCardPickerModal('林地采摘 · 选 1 张植物入手', top, (p) => {
-          state.deck = state.deck.filter(c => c.uid !== p.uid);
-          state.hand.push(p); SFX.coin(); render();
-        });
-      } else if (card.id === 'bard_call') {
-        const ch = [];
-        for (let i = 0; i < 3 && state.customerDeck.length; i++) ch.push(state.customerDeck.pop());
-        if (!ch.length) { render(); return; }
-        openCustomerPickerModal('吟游招徕 · 选 1 位进大厅', ch, (p) => {
-          ch.forEach(c => { if (c.uid !== p.uid) state.customerDeck.unshift(c); });
-          if (state.hall.length >= 6) state.hall.pop();
-          state.hall.push(p); SFX.serve(); render();
-        });
-      }
-    }
-
-    // ==================== HUNTING ====================
-    function enterHuntLv(lv) {
-      if (!state.huntingUnlocked) return;
-      state.inHunting = true; state.huntLevel = lv;
-      if (state.isHuntTut && lv === 1 && state.huntCoachIdx === 1) {
-        const slime = { ...MONSTER_POOLS[1][0], uid: 'tut_hunt_slime', dmg: 0 };
-        const others = shuffle(MONSTER_POOLS[1].slice(1)).slice(0, 2).map(m => ({ ...m, uid: nextUid('mon'), dmg: 0 }));
-        state.huntChoices = [slime, ...others];
-        state.huntCoachIdx = 2;
-      } else {
-        state.huntChoices = shuffle(MONSTER_POOLS[lv]).slice(0, 3).map(m => ({ ...m, uid: nextUid('mon'), dmg: 0 }));
-      }
-      state.activeHuntMonster = null;
-      SFX.click();
-      render();
-    }
-
-    function damageMonster(amt) {
-      const m = state.activeHuntMonster;
-      if (!m) return;
-      m.dmg += amt; SFX.hit();
-      if (m.dmg >= m.hp) {
-        state.hand.push({ ...m, uid: nextUid('loot'), kind: 'ingredient', cost: 0, costType: 'stamina', isLoot: true });
-        state.activeHuntMonster = null; state.huntChoices = [];
-        SFX.huntWin();
-        showToast(`🏆 讨伐成功！获得【${m.name}】！`, 'emerald');
-        if (state.isHuntTut) {
-          state.isHuntTut = false;
-          state.tutorialActive = false;
-          updateCoach();
-          playVN([
-            { side: 'enemy', name: '蕾娜 · 绯红林地猎手厨娘', avatar: '🏹', text: '“漂亮！捕获的魔物已经变成 0 费极品食材飞进你的手牌了！”' },
-            { side: 'enemy', name: '蕾娜 · 绯红林地猎手厨娘', avatar: '🏹', text: '“狩猎教学到此结束——接下来就自由发挥，和我全力比拼吧！”' }
-          ]).then(() => render());
-        }
-      } else {
-        showToast(`⚔️ 命中 ${m.name}（${m.dmg}/${m.hp}）`, 'amber');
-        if (state.isHuntTut && state.huntCoachIdx === 3) state.huntCoachIdx = 4;
-      }
-    }
-
-    function exitHuntForceEnd() {
-      state.inHunting = false; state.activeHuntMonster = null; state.huntChoices = [];
-      showToast('退出狩猎（清空伤害，强制结束回合）', 'rose');
-      endPlayerTurn();
-    }
-
-    // ==================== MODALS ====================
-    const openModal = (html) => {
-      document.getElementById('modal-content').innerHTML = html;
-      document.getElementById('modal-overlay').classList.remove('hidden');
-    };
-    const closeModal = () => document.getElementById('modal-overlay').classList.add('hidden');
-
-    function openEnemyIntroModal(e) {
-      openModal(`
-        <div class="flex items-center gap-3">
-          <div class="w-12 h-12 rounded-2xl bg-rose-950 border-2 border-rose-400/60 flex items-center justify-center text-3xl">${e.avatar}</div>
-          <div>
-            <div class="text-[11px] font-bold text-amber-300">第 ${e.stage} 关 · ${e.persona} · ${e.difficulty}</div>
-            <h3 class="text-xl font-black text-amber-50">${e.name} · ${e.title}</h3>
-          </div>
-        </div>
-        <div class="mt-3 p-3 rounded-xl bg-black/30 border border-amber-200/15 text-xs text-amber-100/90 leading-relaxed">
-          <strong class="text-amber-300">来头：</strong>${e.origin}
-        </div>
-        <div class="mt-3 p-3 rounded-xl bg-rose-950/35 border border-rose-400/30 text-xs">
-          <div class="font-bold text-rose-200">专属技能：${e.skill.name}（耗 ${e.skill.cost} 精力）</div>
-          <div class="text-rose-100/90 mt-0.5">${fmtText(e.skill.desc)}</div>${fmtFlavor(e.flavorText)}
-        </div>
-        <div class="mt-4 flex justify-end">
-          <button id="m-go" class="btn-gold rounded-xl px-5 py-2 text-xs">开战！</button>
-        </div>
-      `);
-      document.getElementById('m-go').addEventListener('click', () => { SFX.click(); closeModal(); });
-    }
-
-    function openMonsterPreviewModal(m) {
-      openModal(`
-        <div class="flex items-center justify-between pr-8">
-          <h3 class="text-lg font-bold text-rose-200">${m.icon} ${m.name}（Lv.${m.level}）</h3>
-          <span class="text-xs px-2 py-0.5 rounded bg-rose-800 text-rose-100 font-bold">ATK ${m.atk} / HP ${m.hp}</span>
-        </div>
-        <div class="mt-3 p-3 rounded-xl bg-black/35 border border-rose-400/30 text-xs">
-          <div class="text-amber-300 font-bold mb-1">战利品食材面板（捕获后 0⚡ 使用）</div>
-          <div class="text-slate-100">风味：<strong>${m.flavor}</strong> · 关键词：${(m.tags || []).join(' / ')}</div>
-          <div class="text-amber-200 font-extrabold mt-0.5">美味值：${m.baseVal} + ${m.cookBonus}</div>
-          <div class="text-slate-200 mt-1">${fmtText(m.effect || '无。')}</div>
-        </div>
-        <div class="mt-2.5 text-[11px] text-rose-200/80">
-          确认开始狩猎后，每次消耗 <strong>${m.atk} 精力</strong>造成 1 点伤害；若中途放弃退出则会清空伤害并强制结束本回合。
-        </div>
-        <div class="mt-4 flex gap-2 justify-end">
-          <button id="mp-cancel" class="btn-slate rounded-xl px-4 py-2 text-xs">返回重选（不结束回合）</button>
-          <button id="mp-start" class="btn-crimson rounded-xl px-5 py-2 text-xs">⚔️ 开始狩猎</button>
-        </div>
-      `);
-      document.getElementById('mp-cancel').addEventListener('click', () => { SFX.click(); closeModal(); });
-      document.getElementById('mp-start').addEventListener('click', () => {
-        state.activeHuntMonster = m;
-        if (state.isHuntTut && state.huntCoachIdx === 3) { state.huntCoachIdx = 3; }
-        SFX.hit();
-        closeModal();
-        render();
-      });
-    }
-
-    function openOwnedCustomerModal(c) {
-      const canAct = !c.rested && !state.gameOver;
-      openModal(`
-        <div class="flex items-center justify-between pr-8">
-          <h3 class="text-lg font-bold text-amber-200">${c.icon} ${c.name}</h3>
-          <span class="text-xs px-2 py-0.5 rounded ${c.rested ? 'bg-stone-700 text-stone-300' : 'bg-emerald-700 text-white'}">${c.rested ? '休息中' : '准备就绪'}</span>
-        </div>
-        <div class="text-xs text-amber-100/80 mt-1">客流量 <strong>${c.traffic}</strong> · 饱腹上限 ${c.satiety} · 资金 ${(c.gold ?? 0)}</div>
-        <div class="mt-3 p-3 rounded-xl bg-black/30 border border-cyan-400/20 text-xs text-slate-100 leading-relaxed">
-          ${fmtText(c.effect || '无。')}
-          ${fmtFlavor(c.flavorText)}
-        </div>
-        <div class="mt-4 flex flex-col gap-2">
-          ${c.restSkill ? `
-            <button id="oc-skill" class="btn-gold rounded-xl py-2 text-xs" ${canAct ? '' : 'disabled'}>
-              ✨ 发动：${c.restSkill.label}
-            </button>
-          ` : ''}
-          <button id="oc-sta" class="btn-emerald rounded-xl py-2 text-xs" ${canAct ? '' : 'disabled'}>
-            ⚡ 休息：获得1精力
-          </button>
-        </div>
-      `);
-      const bSta = document.getElementById('oc-sta');
-      if (bSta) bSta.addEventListener('click', () => {
-        if (c.rested) return;
-        c.rested = true;
-        state.stamina += 1;
-        SFX.coin();
-        const m = `因为【${c.name}】的休息，获得1精力。`;
-        advanceCoach(7);
-        showToast(`⚡ ${m}`, 'amber'); addLog(m);
-        closeModal(); render();
-      });
-      const bSk = document.getElementById('oc-skill');
-      if (bSk && c.restSkill) bSk.addEventListener('click', () => {
-        if (c.rested) return;
-        const sid = c.restSkill.id;
-        c.rested = true;
-        let msg = '';
-        if (sid === 'draw1') { drawFor('player', 1); msg = `因为【${c.name}】的效果，抽1张牌！`; }
-        else if (sid === 'drawPlant') {
-          const plants = state.deck.filter(x => x.kind === 'ingredient' && x.tags.includes('植物'));
-          if (plants.length) {
-            const p = plants[Math.floor(Math.random() * plants.length)];
-            state.deck = state.deck.filter(x => x.uid !== p.uid);
-            state.hand.push(p);
-            msg = `因为【${c.name}】的效果，将【${p.name}】加入手牌！`;
-          } else { drawFor('player', 1); msg = `因为【${c.name}】的效果（牌组无植物），抽1张牌！`; }
-        } else if (sid === 'huntDmg') {
-          if (state.activeHuntMonster) { damageMonster(1); msg = `因为【${c.name}】的效果，对猎物造成1点伤害！`; }
-          else { state.stamina += 1; msg = `当前无狩猎目标，改为获得1精力。`; }
-        } else if (sid === 'unfreeze') {
-          const fz = state.cookware.find(cw => cw.frozen > 0);
-          if (fz) { fz.frozen = 0; msg = `因为【${c.name}】的效果，解除【${fz.name}】的冻结！`; }
-          else { state.stamina += 1; msg = `无冻结厨具，改为获得1精力。`; }
-        } else if (sid === 'buffHall2') {
-          const pool = state.hall.filter(hc => !hc.isVagabond);
-          if (pool.length) {
-            const t = pool[Math.floor(Math.random() * pool.length)];
-            t.traffic += 2;
-            msg = `因为【${c.name}】的效果，【${t.name}】客流量+2！`;
-          } else { state.stamina += 1; msg = `大厅无目标，改为获得1精力。`; }
-        } else if (sid === 'gainSta2') { state.stamina += 2; msg = `因为【${c.name}】的效果，获得2精力！`; }
-        else if (sid === 'gold10') { state.gold += 10; msg = `因为【${c.name}】的效果，获得10资金！`; }
-        SFX.serve();
-        showToast(`✨ ${msg}`, 'emerald'); addLog(msg);
-        closeModal(); render();
-      });
-    }
-
-    function openCookwareModal(cw, isEnemy = false) {
-      const preview = cw.staged.length ? evaluateCookGroup(cw.staged, cw) : null;
-      const selIngs = getSelectedHand().filter(c => c.kind === 'ingredient');
-      const targetCus = getSelectedCustomer();
-
-      openModal(`
-        <div class="flex items-center justify-between pr-8">
-          <h3 class="text-lg font-bold text-amber-200">${isEnemy ? '敌方 · ' : ''}${cw.icon} ${cw.name}</h3>
-          <span class="text-xs px-2 py-0.5 rounded ${cw.dish ? 'bg-emerald-700 text-white' : 'bg-stone-800 text-amber-200'}">
-            ${cw.frozen > 0 ? `❄️冻结(${cw.frozen})` : cw.dish ? '已出锅' : cw.rested ? '休息中' : '就绪'}
-          </span>
-        </div>
-        <div class="text-xs text-amber-100/75 mt-1">烹饪耗 <strong>${cw.cost} 精力</strong> · 容量 ${cw.cap} · 加成 +${cw.cookBonus}（入锅无额外精力，仅付食材本身费用）</div>
-        <div class="text-xs text-amber-200/90 mt-1 p-2 rounded-lg bg-black/25 border border-amber-200/10">${cw.skillDesc}</div>
-
-        <div class="mt-3">
-          ${cw.dish ? `
-            <div class="p-3 rounded-xl bg-emerald-950/60 border border-emerald-400/50">
-              <div class="font-bold text-emerald-200">${cw.dish.name}</div>
-              <div class="text-sm font-black text-amber-200 mt-0.5">最终美味：${cw.dish.total}${cw.dish.isPoison ? ' ⚠️毒' : ''}</div>
-              <div class="flex flex-wrap gap-1 mt-1.5">
-                ${cw.dish.ingredients.map(i => `<span class="text-[11px] px-1.5 py-0.5 rounded bg-amber-100 text-stone-900">${i.icon}${i.name}</span>`).join('')}
-              </div>
-            </div>
-          ` : cw.staged.length ? `
-            <div class="p-3 rounded-xl bg-black/30 border border-amber-300/20">
-              <div class="text-[11px] text-amber-200/80 mb-1.5">锅内食材（${cw.staged.length}/${cw.cap}）：</div>
-              <div class="flex flex-wrap gap-1.5">
-                ${cw.staged.map(i => `<span class="text-xs px-2 py-0.5 rounded bg-amber-100 text-stone-900 font-semibold">${i.icon}${i.name}</span>`).join('')}
-              </div>
-              <div class="text-xs font-bold text-amber-300 mt-2">预估：${preview.name} · 美味 ${preview.total}${preview.isPoison ? ' ⚠️毒' : ''}</div>
-            </div>
-          ` : `<div class="p-4 text-center rounded-xl border border-dashed border-stone-600 text-xs text-stone-400">锅内为空</div>`}
-        </div>
-
-        ${isEnemy ? '' : `
-          <div class="mt-4 flex flex-wrap gap-2">
-            ${cw.dish ? `
-              <button id="mcw-serve" class="flex-1 btn-emerald rounded-xl py-2 text-xs" ${targetCus && (targetCus.eaten || 0) < targetCus.satiety ? '' : 'disabled'}>
-                🛎️ 上菜给 ${targetCus ? targetCus.name : '（请先选顾客）'}
-              </button>
-            ` : `
-              <button id="mcw-stage" class="flex-1 btn-slate rounded-xl py-2 text-xs font-semibold" ${cw.frozen > 0 || cw.rested || !selIngs.length || cw.staged.length >= cw.cap ? 'disabled' : ''}>
-                放入选中食材（付食材费）
-              </button>
-              <button id="mcw-cook" class="flex-1 btn-gold rounded-xl py-2 text-xs" ${cw.frozen > 0 || cw.rested || !cw.staged.length || state.stamina < cw.cost ? 'disabled' : ''}>
-                🔥 烹饪 (${cw.cost}精力)
-              </button>
-              ${cw.staged.length ? `<button id="mcw-undo" class="btn-slate rounded-xl px-3 py-2 text-xs">取回</button>` : ''}
-              ${(cw.id === 'wok' || cw.id === 'grill') && !cw.rested && cw.frozen === 0 ? `
-                <button id="mcw-skill" class="w-full btn-slate rounded-xl py-1.5 text-xs text-amber-200 border-amber-300/30">
-                  发动厨具技能：${cw.id === 'wok' ? '休息：拉一个新的顾客进大厅' : '休息并支付2⚡：召回并直接烹饪'}
-                </button>
-              ` : ''}
-            `}
-          </div>
-        `}
-      `);
-
-      if (isEnemy) return;
-      const bServe = document.getElementById('mcw-serve');
-      if (bServe) bServe.addEventListener('click', () => { closeModal(); serveToSelected(cw.id); });
-      const bStage = document.getElementById('mcw-stage');
-      if (bStage) bStage.addEventListener('click', () => { closeModal(); stageSelectedToCookware(cw.id); });
-      const bCook = document.getElementById('mcw-cook');
-      if (bCook) bCook.addEventListener('click', () => { closeModal(); cookInCookware(cw.id); });
-      const bUndo = document.getElementById('mcw-undo');
-      if (bUndo) bUndo.addEventListener('click', () => { closeModal(); returnStaged(cw.id); });
-      const bSkill = document.getElementById('mcw-skill');
-      if (bSkill) bSkill.addEventListener('click', () => useCookwareSkill(cw.id));
-    }
-
-    function openRulesModal() {
-      openModal(`
-        <h3 class="text-lg font-bold text-amber-200 mb-2">📖 规则与食谱速查</h3>
-        <div class="space-y-2 text-xs text-amber-100/85 leading-relaxed">
-          <div class="p-2.5 rounded-xl bg-black/25 border border-amber-200/15">
-            <strong>胜负：</strong>与对手同场使用食材与厨具抢客，率先达到 <strong>40 客流量</strong> 者胜。
-          </div>
-          <div class="p-2.5 rounded-xl bg-black/25 border border-amber-200/15">
-            <strong>精力：</strong>每回合归零并抽2牌。弃 1 张食材 <strong>+2⚡</strong>；休息 1 位已有顾客 <strong>+1⚡</strong>。使用食材（入锅或生吃）均需支付食材自身费用；<strong>入锅本身不收额外精力</strong>，烹饪时支付厨具精力。
-          </div>
-          <div class="p-2.5 rounded-xl bg-black/25 border border-amber-200/15">
-            <strong>饱腹圆圈：</strong>空圈为饱腹上限，每吃 1 道菜填满 1 圈并减美味要求。全满不可再吃；回合结束未满足则进度清零。
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            ${RECIPES.map(r => `<div class="p-2 rounded-lg bg-emerald-950/40 border border-emerald-400/25"><strong>《${r.name}》</strong> ${r.req}<br/><span class="text-amber-200/80">${r.bonus}</span></div>`).join('')}
-          </div>
-        </div>
-      `);
-    }
-
-    function openEnemyOwnedModal() {
-      const list = state.enemyOwnedCustomers || [];
-      const baseTraf = list.reduce((s, c) => s + (c.traffic || 0), 0);
-      openModal(`
-        <div class="flex items-center justify-between pr-8 mb-2.5">
-          <h3 class="text-base font-bold text-rose-200">👑 ${state.enemy.name} 已拥有的顾客（${list.length}位）</h3>
-        </div>
-        <div class="text-xs text-amber-100/80 mb-3">
-          顾客客流总计 <strong class="text-rose-300">${baseTraf}</strong>${state.enemyBonusTraffic ? ` · 额外加成 <strong class="text-amber-300">+${state.enemyBonusTraffic}</strong>` : ''} · 总客流 <strong class="text-rose-200">${state.enemyTraffic}</strong>
-        </div>
-        ${list.length
-          ? `<div class="grid grid-cols-2 gap-2 max-h-[380px] overflow-y-auto scroll-thin pr-1">
-              ${list.map(c => `
-                <div class="rounded-xl p-2.5 border ${c.rested ? 'opacity-70 bg-stone-800/80 border-stone-600' : 'bg-rose-950/45 border-rose-400/40'} text-xs">
-                  <div class="flex items-center justify-between gap-1">
-                    <span class="flex items-center gap-1.5 min-w-0">
-                      <span class="text-2xl leading-none shrink-0">${c.icon || '👤'}</span>
-                      <strong class="text-amber-100 truncate">${c.name || ''}</strong>
-                    </span>
-                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-700 text-white font-black shrink-0">+${c.traffic || 0}</span>
-                  </div>
-                  <div class="flex items-center justify-between text-[10px] mt-1.5 ${c.rested ? 'text-stone-400' : 'text-emerald-200/90'}">
-                    <span>${c.rested ? '休息中' : '就绪'}</span>
-                    <span>饱腹 ${c.satiety || 0} · 💰${c.gold ?? 0}</span>
-                  </div>
-                  ${c.effect && c.effect !== '无。' ? `<div class="text-[11px] text-slate-100/90 mt-1 leading-snug">${fmtText(c.effect)}</div>` : ''}
-                  ${c.flavorText ? fmtFlavor(c.flavorText) : ''}
-                </div>
-              `).join('')}
-            </div>`
-          : `<div class="p-6 text-center rounded-xl border border-dashed border-stone-600 text-xs text-stone-400">敌方尚未获得任何顾客</div>`}
-      `);
-    }
-
-    function openDiscardModal(side = 'player') {
-      const list = side === 'enemy' ? state.enemyDiscard : state.discard;
-      const ordered = list.slice().reverse();
-      const renderCard = (c) => {
-        if (!c) return '';
-        if (c.kind === 'ability') {
-          return `<div class="rounded-xl p-2.5 bg-teal-950/60 border border-teal-400/40 text-xs">
-            <div class="flex items-center justify-between gap-1">
-              <strong class="text-teal-100 truncate">${c.icon || '✨'} ${c.name || ''}</strong>
-              <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-900 text-sky-200 font-bold shrink-0">⚡${c.cost || 0}</span>
-            </div>
-            <div class="text-[10px] text-teal-200/80 mt-0.5">能力卡</div>
-            <div class="text-[11px] text-slate-100/90 mt-1 leading-snug">${fmtText(c.effect || '无。')}</div>
-          </div>`;
-        }
-        const costLabel = c.costType === 'discard' ? '弃1牌' : `⚡${c.cost || 0}`;
-        const base = c.baseVal ?? 0;
-        const bonus = c.cookBonus ?? 0;
-        return `<div class="rounded-xl p-2.5 ${c.isLoot ? 'bg-rose-950/55 border-rose-400/45' : 'bg-amber-950/45 border-amber-300/35'} border text-xs">
-          <div class="flex items-center justify-between gap-1">
-            <strong class="text-amber-100 truncate">${c.icon || '🍲'} ${c.name || ''}</strong>
-            <span class="text-[10px] px-1.5 py-0.5 rounded ${c.isLoot ? 'bg-rose-800 text-rose-100' : 'bg-amber-500/25 text-amber-200'} font-bold shrink-0">${costLabel}</span>
-          </div>
-          <div class="text-[10px] text-amber-200/85 mt-0.5">${c.flavor ? `${c.flavor} · ` : ''}美味 <strong>${base}+${bonus}</strong>${c.isLoot ? ' · 战利品' : ''}</div>
-          <div class="text-[11px] text-slate-100/90 mt-1 leading-snug">${fmtText(c.effect || '无。')}</div>
-        </div>`;
-      };
-      openModal(`
-        <div class="flex items-center justify-between pr-8 mb-2.5">
-          <h3 class="text-base font-bold text-amber-200">🗑️ 弃牌堆（含已给顾客吃掉的牌）</h3>
-        </div>
-        <div class="grid grid-cols-2 gap-1.5 mb-3 bg-slate-950/70 p-1 rounded-xl border border-amber-300/25">
-          <button id="disc-tab-player" class="rounded-lg py-1.5 text-xs font-bold ${side === 'player' ? 'bg-emerald-600 text-white' : 'text-amber-100/75 hover:bg-stone-800'}">我方弃牌堆 (${state.discard.length})</button>
-          <button id="disc-tab-enemy" class="rounded-lg py-1.5 text-xs font-bold ${side === 'enemy' ? 'bg-rose-600 text-white' : 'text-amber-100/75 hover:bg-stone-800'}">敌方弃牌堆 (${state.enemyDiscard.length})</button>
-        </div>
-        <div class="text-[10px] text-amber-100/60 mb-2">按最新弃置/使用顺序排列</div>
-        ${ordered.length
-          ? `<div class="grid grid-cols-2 gap-2 max-h-[380px] overflow-y-auto scroll-thin pr-1">${ordered.map(renderCard).join('')}</div>`
-          : `<div class="p-6 text-center rounded-xl border border-dashed border-stone-600 text-xs text-stone-400">${side === 'enemy' ? '敌方' : '我方'}弃牌堆为空</div>`}
-      `);
-      document.getElementById('disc-tab-player').addEventListener('click', () => { SFX.click(); openDiscardModal('player'); });
-      document.getElementById('disc-tab-enemy').addEventListener('click', () => { SFX.click(); openDiscardModal('enemy'); });
-    }
-
-    function openLogModal() {
-      openModal(`
-        <h3 class="text-lg font-bold text-amber-200 mb-2">📜 战报</h3>
-        <div class="space-y-1 max-h-[60vh] overflow-y-auto scroll-thin text-[11px]">
-          ${state.logs.map(l => `<div class="px-2.5 py-1.5 rounded border ${l.type === 'enemy' ? 'bg-rose-950/40 border-rose-500/25 text-rose-200' : 'bg-stone-900/60 border-stone-700 text-amber-100/85'}"><strong class="text-amber-300 mr-1">T${l.turn}</strong>${l.msg}</div>`).join('')}
-        </div>
-      `);
-    }
-
-    function openCardPickerModal(title, cards, onPick) {
-      openModal(`
-        <h3 class="text-base font-bold text-amber-200 mb-2.5">${title}</h3>
-        <div class="grid grid-cols-2 gap-2">
-          ${cards.map((c, i) => `<button data-pick="${i}" class="parchment-card rounded-xl p-2.5 text-left text-xs"><strong>${c.icon} ${c.name}</strong><div class="text-[11px] text-amber-900 font-bold">美味 ${c.baseVal}+${c.cookBonus} · ${c.costType === 'discard' ? '弃1牌' : `⚡${c.cost || 0}`}</div><div class="text-[10px] text-stone-700">${fmtText(c.effect || '无。')}</div></button>`).join('')}
-        </div>
-      `);
-      document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { closeModal(); onPick(cards[Number(b.dataset.pick)]); }));
-    }
-
-    function openCustomerPickerModal(title, list, onPick) {
-      openModal(`
-        <h3 class="text-base font-bold text-amber-200 mb-2.5">${title}</h3>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          ${list.map((c, i) => `<button data-cpick="${i}" class="cus-tile rounded-xl p-2.5 text-left text-xs"><strong>${c.icon} ${c.name}</strong><div class="text-[11px]">客流 ${c.traffic} · 要求 ${c.req} · 饱腹 ${c.satiety}</div><div class="text-[10px] text-stone-700 mt-0.5">${fmtText(c.effect || '无。')}</div></button>`).join('')}
-        </div>
-      `);
-      document.querySelectorAll('[data-cpick]').forEach(b => b.addEventListener('click', () => { closeModal(); onPick(list[Number(b.dataset.cpick)]); }));
-    }
-
-    function openEndModal(won) {
-      openModal(`
-        <div class="text-center py-3">
-          <div class="text-4xl mb-2">${won ? '🏆' : '💔'}</div>
-          <h3 class="text-2xl font-black ${won ? 'text-amber-300' : 'text-rose-300'}">${won ? (state.stage < 5 ? `击败 ${state.enemy.name}！` : '登顶年度特级厨师！') : '挑战落败…'}</h3>
-          <div class="text-xs text-amber-100/80 mt-2">我方 ${state.playerTraffic} vs 敌方 ${state.enemyTraffic}（${state.turn} 回合）</div>
-          <div class="mt-4 flex justify-center gap-2">
-            ${won && state.stage < 5 ? `<button id="end-next" class="btn-gold rounded-xl px-4 py-2 text-xs">第 ${state.stage + 1} 关 →</button>` : ''}
-            <button id="end-retry" class="btn-slate rounded-xl px-4 py-2 text-xs">重玩</button>
-            <button id="end-home" class="btn-slate rounded-xl px-4 py-2 text-xs">主页</button>
-          </div>
-        </div>
-      `);
-      const nx = document.getElementById('end-next');
-      if (nx) nx.addEventListener('click', () => { closeModal(); startStage(state.stage + 1, true); });
-      document.getElementById('end-retry').addEventListener('click', () => { closeModal(); startStage(state.stage, false); });
-      document.getElementById('end-home').addEventListener('click', () => {
-        closeModal();
-        document.getElementById('game-screen').classList.add('hidden');
-        document.getElementById('home-screen').classList.remove('hidden');
-      });
-    }
-
-    // ==================== RENDER ====================
-    function renderHome() {
-      const grid = document.getElementById('home-enemy-grid');
-      grid.innerHTML = ENEMIES.map(e => `
-        <button data-jump-stage="${e.stage}" class="home-enemy-card text-left rounded-xl bg-stone-900/75 border border-amber-200/18 hover:border-amber-400/60 p-3 flex flex-col justify-between transition">
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center justify-between text-[10px] mb-1">
-              <span class="px-1.5 py-0.5 rounded ${e.hasTutorial ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300'} font-bold">第${e.stage}关${e.hasHunting ? '·狩猎' : ''}</span>
-              <span class="text-amber-300/80">${e.difficulty}</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="text-2xl">${e.avatar}</span>
-              <div class="min-w-0">
-                <div class="font-bold text-sm text-amber-50 truncate">${e.name}</div>
-                <div class="text-[10px] text-rose-200 truncate">${e.title}</div>
-              </div>
-            </div>
-            <div class="home-enemy-desc text-[11px] text-amber-100/70 mt-1.5 line-clamp-3">${e.origin}</div>
-          </div>
-          <div class="home-enemy-skill mt-2 text-[10px] text-amber-300 font-semibold shrink-0">技能：${e.skill.name}（${e.skill.cost}⚡）</div>
-        </button>
-      `).join('');
-      grid.querySelectorAll('[data-jump-stage]').forEach(b => b.addEventListener('click', () => startStage(Number(b.dataset.jumpStage), true)));
-    }
-
-
-    // ==================== SPOTLIGHT INTERACTIVE TUTORIAL ENGINE ====================
-    const COACH_STEPS = [
-      { sel: '[data-hand-id="tut_t1"]', msg: '① 点击选中这张【蜜露番茄】（0⚡，美味 2+0）' },
-      { sel: '[data-hall-id="tut_c1"]', msg: '② 点击大厅里的【饥饿的旅人】（空圈=饱腹2，要求3）' },
-      { sel: '#btn-act-serve', msg: '③ 点击【上菜】投喂第1口番茄！注意看饱腹圈填满1个，要求 3→1' },
-      { sel: '[data-hand-id="tut_t2"]', msg: '④ 再选中第2张【蜜露番茄】！' },
-      { sel: '[data-hall-id="tut_c1"]', msg: '⑤ 再次点击【饥饿的旅人】' },
-      { sel: '#btn-act-serve', msg: '⑥ 点击【上菜】喂饱他，赢得 5 点客流量！' },
-      // After Baruk's scripted turn:
-      { sel: '#tab-owned', msg: '⑦ 点击【👑 已有】标签页，看看刚才赢得的客人！' },
-      { sel: '[data-rest-cus]', msg: '⑧ 点击【饥饿的旅人】，在弹窗里选择【休息：获得1精力】！' },
-      { sel: '[data-hand-id="tut_p_tom2"]', msg: '⑨ 选中备用【蜜露番茄】，准备吃掉它换精力' },
-      { sel: '#btn-act-discard', msg: '⑩ 点击【弃+2⚡】（教学里即“吃掉食材恢复精力”），凑够 3⚡！' },
-      { sel: '[data-hand-id="tut_p_chk"]', msg: '⑪ 选中【平原咕咕鸡】（1⚡），准备做硬菜' },
-      { sel: '[data-hand-id="tut_p_sc"]', msg: '⑫ 再选中【月光葱】（0⚡），与鸡肉触发食谱联动！' },
-      { sel: '#btn-act-stage', msg: '⑬ 点击【入锅】把两张食材投入【黑铁炒锅】（仅付食材本身1⚡）' },
-      { sel: '[data-cw-id="wok"]', msg: '⑭ 点击【黑铁炒锅】，在弹窗里点【🔥 烹饪 (2精力)】出锅！' },
-      { sel: '[data-hand-id="tut_p_gin"]', msg: '⑮ 没精力预约了！先选中【火晶姜】' },
-      { sel: '#btn-act-discard', msg: '⑯ 吃掉【火晶姜】获得 2⚡！' },
-      { sel: '[data-hall-id="tut_c_lady"]', msg: '⑰ 点击大厅里的强力贵宾【微服大小姐】（客流10）！' },
-      { sel: '#btn-reserve-selected', msg: '⑱ 花费 1⚡ 点击【预约】，防止被巴鲁克抢走！' },
-      { sel: '#btn-end-turn', msg: '⑲ 点击【结束】进入巴鲁克的回合！' },
-      // After Baruk refreshes hall:
-      { sel: '[data-res-id="tut_c_lady"]', msg: '⑳ 点击预约席里的【微服大小姐】！' },
-      { sel: '#btn-act-serve', msg: '㉑ 点击【上菜】端上发绿光的《月光葱爆肉》，达成 15 客流量获胜！' }
-    ];
-
-    function clearSpotlights() {
-      document.querySelectorAll('.tut-spotlight-target').forEach(el => el.classList.remove('tut-spotlight-target'));
-    }
-
-    function updateCoach() {
-      const mask = document.getElementById('tut-mask');
-      const bubble = document.getElementById('tut-bubble');
-      const skipBtn = document.getElementById('tut-skip-float');
-      clearSpotlights();
-
-      const HUNT_COACH_STEPS = [
-        { sel: '#tab-hunting', msg: '狩猎引导 1/5：点击【🏹 狩猎】标签页进入狩猎场！' },
-        { sel: '[data-hunt-lv="1"]', msg: '狩猎引导 2/5：点击【Lv.1 荒原】随机遭遇野生魔物！' },
-        { sel: '[data-select-mon="tut_hunt_slime"]', msg: '狩猎引导 3/5：点击【蜜糖史莱姆】预览它的战利品食材数值！' },
-        { sel: '#btn-strike-mon', msg: '狩猎引导 4/5：花 1⚡ 攻击第 1 次（伤害 1/2）！' },
-        { sel: '#btn-strike-mon', msg: '狩猎引导 5/5：再花 1⚡ 击杀【蜜糖史莱姆】，捕获 0费极品食材！' }
-      ];
-      const modalOpen = !document.getElementById('modal-overlay').classList.contains('hidden');
-      const useHunt = state.isHuntTut && state.tutorialActive;
-      const useStage1 = state.isScriptedTut && state.tutorialActive;
-      if ((!useStage1 && !useHunt) || state.isEnemyActing || state.gameOver || modalOpen) {
-        mask.classList.remove('show');
-        bubble.classList.remove('show');
-        skipBtn.classList.remove('show');
-        // Highlight key button inside modal during steps 7 or 13
-        if (modalOpen) {
-          if (state.isScriptedTut && state.tutorialActive) {
-            if (state.coachIdx === 7) {
-              const b = document.getElementById('oc-sta');
-              if (b) b.classList.add('tut-spotlight-target');
-            } else if (state.coachIdx === 13) {
-              const b = document.getElementById('mcw-cook');
-              if (b) b.classList.add('tut-spotlight-target');
-            }
-          }
-          if (useHunt && state.huntCoachIdx === 3) {
-            const b = document.getElementById('mp-start');
-            if (b) b.classList.add('tut-spotlight-target');
-          }
-        }
-        return;
-      }
-
-      const step = useHunt ? HUNT_COACH_STEPS[state.huntCoachIdx] : COACH_STEPS[state.coachIdx];
-      if (step && step.sel.includes('data-cw-id') && state.activeMidTab !== 'kitchen') {
-        state.activeMidTab = 'kitchen';
-        renderMidPanels();
-      } else if (step && step.sel.includes('data-res-id') && state.activeMidTab !== 'reserved') {
-        state.activeMidTab = 'reserved';
-        renderMidPanels();
-      }
-      if (!step) {
-        mask.classList.remove('show');
-        bubble.classList.remove('show');
-        skipBtn.classList.remove('show');
-        return;
-      }
-      const el = document.querySelector(step.sel);
-      if (!el) {
-        mask.classList.remove('show');
-        bubble.classList.remove('show');
-        skipBtn.classList.remove('show');
-        return;
-      }
-
-      mask.classList.add('show');
-      skipBtn.classList.add('show');
-      el.classList.add('tut-spotlight-target');
-      el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-
-      // Position floating bubble cleanly near target element in stage-local 960x640 coordinates
-      bubble.textContent = step.msg;
-      bubble.classList.add('show');
-      const rect = toStageRect(el);
-      const bw = orientation === 'portrait' ? 260 : 290;
-      let left = rect.left + rect.width / 2 - bw / 2;
-      left = Math.max(12, Math.min(STAGE_W - bw - 12, left));
-      const spaceAbove = rect.top;
-      let top = spaceAbove > 110 ? rect.top - 76 : rect.bottom + 12;
-      top = Math.max(12, Math.min(STAGE_H - 92, top));
-      bubble.style.left = `${left}px`;
-      bubble.style.top = `${top}px`;
-    }
-
-    function advanceCoach(expectedIdx) {
-      if (!state.isScriptedTut || !state.tutorialActive) return;
-      if (state.coachIdx === expectedIdx) {
-        state.coachIdx++;
-      }
-    }
-
-    function render() {
-      recalcTraffic();
-      document.getElementById('hud-stage-badge').textContent = `${state.stage}关`;
-      document.getElementById('hud-enemy-name').textContent = state.enemy.name;
-      document.getElementById('hud-turn-badge').textContent = `T${state.turn}`;
-      document.getElementById('hud-player-traffic').textContent = state.playerTraffic;
-      document.getElementById('hud-enemy-traffic').textContent = state.enemyTraffic;
-      document.getElementById('bar-player').style.width = `${Math.min(100, (state.playerTraffic / state.winGoal) * 50)}%`;
-      document.getElementById('bar-enemy').style.width = `${Math.min(100, (state.enemyTraffic / state.winGoal) * 50)}%`;
-      document.querySelectorAll('.win-goal-lbl').forEach(el => el.textContent = state.winGoal);
-
-      document.getElementById('btn-enemy-info').textContent = state.enemy.avatar;
-      document.getElementById('enemy-hand-count').textContent = state.enemyHand.length;
-      document.getElementById('enemy-stamina').textContent = state.enemyStamina;
-      document.getElementById('enemy-owned-count').textContent = state.enemyOwnedCustomers.length;
-      document.getElementById('enemy-discard-count').textContent = state.enemyDiscard.length;
-      document.getElementById('enemy-last-action').textContent = state.enemyLastAction;
-      const halvedBadge = document.getElementById('hall-aura-badge');
-      const showHalved = hasVagabond() || isHallHalvedForPlayer();
-      halvedBadge.classList.toggle('hidden', !showHalved);
-      halvedBadge.textContent = hasVagabond() ? '⚠️减半' : '⚠️本回合大厅减半';
-      document.getElementById('deck-customer-count').textContent = state.customerDeck.length;
-
-      // Enemy face-down card backs fan
-      const cbEl = document.getElementById('enemy-cardbacks');
-      const showBacks = Math.min(7, state.enemyHand.length);
-      cbEl.innerHTML = showBacks ? Array(showBacks).fill('<span class="dl-cardback"></span>').join('') : '<span class="text-[10px] text-rose-300/60">空</span>';
-
-      // Enemy cookware mini icons
-      const ecwRow = document.getElementById('enemy-cookware-row');
-      ecwRow.innerHTML = state.enemyCookware.map(cw => `
-        <button data-ecw-id="${cw.id}" class="cw-tile ${cw.dish ? 'has-dish' : ''} ${cw.frozen > 0 ? 'is-frozen' : ''} ${!cw.dish && cw.rested ? 'is-rested' : ''} rounded-lg px-2 py-1 text-[10px] flex items-center gap-1" title="查看敌方${cw.name}">
-          <span>${cw.icon}</span>
-          <span class="font-bold text-amber-100">${cw.dish ? '✨' : `${cw.cap - cw.staged.length}`}</span>
-        </button>
-      `).join('');
-      ecwRow.querySelectorAll('[data-ecw-id]').forEach(b => b.addEventListener('click', () => {
-        const cw = state.enemyCookware.find(x => x.id === b.dataset.ecwId);
-        if (cw) openCookwareModal(cw, true);
-      }));
-
-      // Tutorial banner (hidden during Spotlight Coach to prevent duplicate/undefined text)
-      const tb = document.getElementById('tutorial-banner');
-      const steps = TUTORIAL_STEPS[state.stage];
-      if (state.tutorialActive && steps && !state.isScriptedTut && !state.isHuntTut) {
-        const safeIdx = Math.max(0, Math.min(state.tutorialStep, steps.length - 1));
-        tb.classList.remove('hidden');
-        document.getElementById('tut-step-tag').textContent = `${safeIdx + 1}/${steps.length}`;
-        document.getElementById('tut-step-text').textContent = steps[safeIdx] || '';
-      } else {
-        tb.classList.add('hidden');
-      }
-
-      // Player stats
-      document.getElementById('stat-stamina').textContent = state.stamina;
-      document.getElementById('stat-gold').textContent = state.gold;
-      document.getElementById('stat-deck').textContent = state.deck.length;
-      document.getElementById('stat-discard').textContent = state.discard.length;
-      document.getElementById('owned-count').textContent = state.ownedCustomers.length;
-      document.getElementById('reserved-count').textContent = state.reservedCustomers.length;
-      document.getElementById('hunting-status-indicator').classList.toggle('hidden', !state.inHunting);
-      document.getElementById('hunt-tab-badge').textContent = state.huntingUnlocked ? (state.inHunting ? '中' : '✓') : '🔒';
-
-      // Detail strip
-      const ds = document.getElementById('detail-strip');
-      if (state.detailStripHtml) {
-        ds.classList.remove('hidden');
-        document.getElementById('detail-strip-text').innerHTML = state.detailStripHtml;
-      } else ds.classList.add('hidden');
-
-      // Buttons
-      const sel = getSelectedHand();
-      const selIngs = sel.filter(c => c.kind === 'ingredient');
-      const selAbi = sel.length === 1 && sel[0].kind === 'ability';
-      const target = getSelectedCustomer();
-      const readyDishes = state.cookware.filter(c => c.dish);
-      const canAddSat = target ? ((selIngs.length ? selIngs.filter(c => !c.freeRawSatiety).length : (readyDishes.length ? 1 : 0)) <= (target.satiety - (target.eaten || 0))) : false;
-
-      document.getElementById('btn-act-discard').disabled = !selIngs.length;
-      document.getElementById('btn-act-ability').disabled = !selAbi || state.stamina < sel[0].cost;
-      document.getElementById('btn-act-stage').disabled = !selIngs.length;
-      document.getElementById('btn-act-serve').disabled = state.isEnemyActing || !(target && (selIngs.length || readyDishes.length) && canAddSat);
-      document.getElementById('btn-end-turn').disabled = state.isEnemyActing;
-      document.getElementById('btn-reserve-selected').disabled = !(state.selectedCustomerZone === 'hall' && target && state.stamina >= 1 && state.reservedCustomers.length < 3);
-      document.getElementById('btn-refresh-hall').disabled = state.isEnemyActing || !(state.stamina >= 1 && state.customerDeck.length > 0);
-      document.getElementById('btn-reserve-blind').disabled = state.isEnemyActing || !(state.stamina >= 1 && state.reservedCustomers.length < 3 && state.customerDeck.length > 0);
-
-      renderHall();
-      renderMidPanels();
-      renderHand();
-      requestAnimationFrame(updateCoach);
-    }
-
-    function renderHall() {
-      const grid = document.getElementById('hall-grid');
-      grid.innerHTML = state.hall.map(c => {
-        const isSel = state.selectedCustomerZone === 'hall' && state.selectedCustomerId === c.uid;
-        const eff = effTraffic(c);
-        const rem = remReqOf(c);
-        const eaten = c.eaten || 0;
-        const full = eaten >= c.satiety;
-        return `
-          <button data-hall-id="${c.uid}" class="cus-tile ${c.isVagabond ? 'hazarded' : ''} ${full ? 'is-full' : (eaten > 0 ? 'is-feeding' : '')} ${isSel ? 'selected' : ''} rounded-xl p-1.5 sm:p-2 flex flex-col items-center gap-1 text-center">
-            <div class="w-full flex items-center justify-between">
-              <span class="text-lg leading-none">${c.icon}</span>
-              <span class="text-[10px] font-black px-1 py-0.2 rounded ${c.isVagabond ? 'bg-purple-700 text-white' : 'bg-emerald-700 text-white'}">+${eff}</span>
-            </div>
-            <div class="text-[11px] font-black ${rem < c.req ? 'text-orange-700' : 'text-amber-950'}">
-              美味 ${rem}${rem < c.req ? `<span class="line-through opacity-50 ml-0.5 text-[9px]">${c.req}</span>` : ''}
-            </div>
-            ${renderSatietyDots(c)}
-          </button>
-        `;
-      }).join('');
-      grid.querySelectorAll('[data-hall-id]').forEach(el => {
-        el.addEventListener('click', () => {
-          SFX.click();
-          const c = state.hall.find(x => x.uid === el.dataset.hallId);
-          if (state.selectedCustomerZone === 'hall' && state.selectedCustomerId === c.uid) {
-            state.selectedCustomerId = null; state.selectedCustomerZone = null; state.detailStripHtml = '';
-          } else {
-            state.selectedCustomerId = c.uid; state.selectedCustomerZone = 'hall'; showCustomerDetail(c);
-            if (state.isScriptedTut && state.tutorialActive) {
-              if (state.coachIdx === 1 && c.uid === 'tut_c1') state.coachIdx = 2;
-              else if (state.coachIdx === 4 && c.uid === 'tut_c1') state.coachIdx = 5;
-              else if (state.coachIdx === 16 && c.uid === 'tut_c_lady') state.coachIdx = 17;
-            }
-          }
-          render();
-        });
-      });
-    }
-
-    function renderMidPanels() {
-      const tabs = ['kitchen', 'hunting', 'owned', 'reserved'];
-      tabs.forEach(t => {
-        const btn = document.getElementById(`tab-${t}`);
-        const pan = document.getElementById(`panel-${t}`);
-        const active = state.activeMidTab === t;
-        btn.className = active
-          ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/25 text-amber-200 border border-amber-400/45'
-          : 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-800 text-stone-300 border border-stone-600/50';
-        pan.classList.toggle('hidden', !active);
-      });
-
-      // Player 3 ultra-compact cookware tiles
-      const pk = document.getElementById('panel-kitchen');
-      pk.innerHTML = state.cookware.map(cw => {
-        const free = cw.cap - cw.staged.length;
-        return `
-          <button data-cw-id="${cw.id}" class="cw-tile ${cw.dish ? 'has-dish' : ''} ${cw.frozen > 0 ? 'is-frozen' : ''} ${!cw.dish && cw.rested ? 'is-rested' : ''} rounded-xl p-2 flex flex-col items-center gap-1">
-            <div class="w-full flex items-center justify-between text-[11px]">
-              <span class="text-xl leading-none">${cw.icon}</span>
-              ${cw.dish
-                ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-black text-[9px]">待上菜</span>'
-                : `<span class="font-bold text-amber-300">⚡${cw.cost}</span>`}
-            </div>
-            <div class="text-[11px] font-bold ${cw.dish ? 'text-emerald-100' : 'text-amber-100'}">
-              ${cw.frozen > 0 ? `❄️${cw.frozen}` : cw.dish ? `🍽️美味 ${cw.dish.total}` : cw.rested ? '休息' : `空 ${free}/${cw.cap}`}
-            </div>
-          </button>
-        `;
-      }).join('');
-      pk.querySelectorAll('[data-cw-id]').forEach(b => b.addEventListener('click', () => {
-        SFX.click();
-        const cw = state.cookware.find(x => x.id === b.dataset.cwId);
-        if (cw) { openCookwareModal(cw, false); requestAnimationFrame(updateCoach); }
-      }));
-
-      // Hunting
-      const ph = document.getElementById('panel-hunting');
-      if (!state.huntingUnlocked) {
-        ph.innerHTML = `<div class="p-3 text-center text-xs text-stone-400 border border-dashed border-stone-700 rounded-xl">🔒 第 3 关解锁狩猎环节</div>`;
-      } else if (state.activeHuntMonster) {
-        const m = state.activeHuntMonster;
-        ph.innerHTML = `
-          <div class="monster-card rounded-xl p-2.5 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="text-3xl">${m.icon}</span>
-              <div class="text-xs">
-                <div class="font-bold">${m.name}（伤 ${m.dmg}/${m.hp}）</div>
-                <div class="text-[10px] text-amber-200">食材 ${m.baseVal}+${m.cookBonus} · 攻击消耗 ${m.atk}⚡</div>
-              </div>
-            </div>
-            <div class="flex gap-1 shrink-0">
-              <button id="btn-strike-mon" class="btn-crimson rounded-lg px-2.5 py-1.5 text-xs" ${state.stamina < m.atk ? 'disabled' : ''}>⚔️-${m.atk}⚡</button>
-              <button id="btn-exit-hunt" class="btn-slate rounded-lg px-2 py-1.5 text-[10px]">退出</button>
-            </div>
-          </div>
-        `;
-        document.getElementById('btn-strike-mon').addEventListener('click', () => { state.stamina -= m.atk; damageMonster(1); render(); });
-        document.getElementById('btn-exit-hunt').addEventListener('click', exitHuntForceEnd);
-      } else {
-        ph.innerHTML = `
-          <div class="flex gap-1.5 mb-2">
-            <button data-hunt-lv="1" class="flex-1 btn-slate rounded-lg py-1 text-[11px] font-bold text-emerald-200">Lv.1 荒原</button>
-            <button data-hunt-lv="2" class="flex-1 btn-slate rounded-lg py-1 text-[11px] font-bold text-amber-200">Lv.2 森林</button>
-            <button data-hunt-lv="3" class="flex-1 btn-slate rounded-lg py-1 text-[11px] font-bold text-rose-200">Lv.3 龙谷</button>
-          </div>
-          ${state.huntChoices.length ? `
-            <div class="grid grid-cols-3 gap-1.5">
-              ${state.huntChoices.map(m => `
-                <button data-select-mon="${m.uid}" class="monster-card rounded-xl p-1.5 text-center text-[10px]">
-                  <div class="text-xl">${m.icon}</div>
-                  <div class="font-bold truncate">${m.name}</div>
-                  <div class="text-rose-200">ATK${m.atk}/HP${m.hp}</div>
-                </button>
-              `).join('')}
-            </div>
-          ` : ''}
-        `;
-        ph.querySelectorAll('[data-hunt-lv]').forEach(b => b.addEventListener('click', () => enterHuntLv(Number(b.dataset.huntLv))));
-        ph.querySelectorAll('[data-select-mon]').forEach(b => b.addEventListener('click', () => {
-          const m = state.huntChoices.find(x => x.uid === b.dataset.selectMon);
-          if (!m) return;
-          SFX.click();
-          if (state.isHuntTut && state.huntCoachIdx === 2 && m.uid === 'tut_hunt_slime') state.huntCoachIdx = 3;
-          openMonsterPreviewModal(m);
-          requestAnimationFrame(updateCoach);
-        }));
-      }
-
-      // Owned (enlarged readable customer cards)
-      const po = document.getElementById('panel-owned');
-      po.innerHTML = state.ownedCustomers.length
-        ? state.ownedCustomers.map(c => `
-          <button data-rest-cus="${c.uid}" class="rounded-xl p-2 text-left border transition flex flex-col gap-1 ${c.rested ? 'opacity-60 bg-stone-800/85 border-stone-600 text-stone-200' : 'bg-gradient-to-br from-emerald-950/85 to-slate-900/90 border-emerald-400/55 hover:border-amber-300 text-emerald-50 shadow-md'}">
-            <div class="w-full flex items-center justify-between gap-1">
-              <span class="text-2xl leading-none">${c.icon}</span>
-              <span class="text-[11px] font-black px-1.5 py-0.5 rounded bg-emerald-600 text-white">+${c.traffic}</span>
-            </div>
-            <div class="text-xs font-bold truncate">${c.name}</div>
-            <div class="flex items-center justify-between text-[10px] ${c.rested ? 'text-stone-400' : 'text-emerald-200/90'}">
-              <span>${c.rested ? '休息中' : '就绪 · +1⚡'}</span>
-              ${c.restSkill ? '<span class="px-1 rounded bg-amber-500/25 text-amber-200 font-bold">✨技能</span>' : ''}
-            </div>
-          </button>
-        `).join('')
-        : '<div class="col-span-full text-center text-xs text-stone-500 py-4">尚无顾客</div>';
-      po.querySelectorAll('[data-rest-cus]').forEach(b => b.addEventListener('click', () => {
-        const c = state.ownedCustomers.find(x => x.uid === b.dataset.restCus);
-        if (!c) return;
-        SFX.click();
-        openOwnedCustomerModal(c);
-        requestAnimationFrame(updateCoach);
-      }));
-
-      // Reserved
-      const pr = document.getElementById('panel-reserved');
-      pr.innerHTML = state.reservedCustomers.length
-        ? state.reservedCustomers.map(c => {
-            const isSel = state.selectedCustomerZone === 'reserved' && state.selectedCustomerId === c.uid;
-            return `<button data-res-id="${c.uid}" class="cus-tile ${isSel ? 'selected' : ''} rounded-xl p-1.5 flex flex-col items-center gap-0.5 text-[10px]">
-              <div class="w-full flex justify-between"><span>${c.icon}</span><span class="font-bold text-emerald-800">+${c.traffic}</span></div>
-              <div class="font-bold">美味 ${remReqOf(c)}</div>
-              ${renderSatietyDots(c)}
-            </button>`;
-          }).join('')
-        : '<div class="col-span-3 text-center text-xs text-stone-500 py-2">无预约顾客</div>';
-      pr.querySelectorAll('[data-res-id]').forEach(b => b.addEventListener('click', () => {
-        const c = state.reservedCustomers.find(x => x.uid === b.dataset.resId);
-        state.selectedCustomerZone = 'reserved'; state.selectedCustomerId = c.uid; showCustomerDetail(c); if (c.uid === 'tut_c_lady') advanceCoach(19); SFX.click(); render();
-      }));
-    }
-
-    function renderHand() {
-      const row = document.getElementById('hand-row');
-      row.innerHTML = state.hand.map(c => {
-        const isSel = state.selectedHandIds.includes(c.uid);
-        if (c.kind === 'ability') {
-          return `<button data-hand-id="${c.uid}" class="tcg-card tcg-ability shrink-0 ${isSel ? 'selected' : ''}">
-            <div class="tcg-name">${c.name}</div>
-            <div class="tcg-art">
-              <span class="tcg-cost bg-sky-900 text-sky-200">⚡${c.cost}</span>
-              <span class="tcg-orb bg-teal-500 text-white">魔</span>
-              <span>${c.icon}</span>
-            </div>
-            <div class="tcg-stats justify-center text-teal-200 border-teal-300/40">能力卡 · 发动</div>
-          </button>`;
-        }
-        const costText = c.costType === 'discard' ? '弃1' : `⚡${c.cost || 0}`;
-        const costCls = c.costType === 'discard' ? 'bg-purple-800 text-purple-100' : ((c.cost || 0) > 0 ? 'bg-amber-500 text-amber-950' : 'bg-slate-700 text-slate-100');
-        return `<button data-hand-id="${c.uid}" class="tcg-card ${c.isLoot ? 'tcg-loot' : 'tcg-ing'} shrink-0 ${isSel ? 'selected' : ''}">
-          <div class="tcg-name">${c.name}</div>
-          <div class="tcg-art">
-            <span class="tcg-cost ${costCls}">${costText}</span>
-            <span class="tcg-orb flavor-${c.flavor}">${c.flavor}</span>
-            <span>${c.icon}</span>
-          </div>
-          <div class="tcg-stats">
-            <span class="text-amber-200">基础 ${c.baseVal}</span>
-            <span class="text-emerald-300">+${c.cookBonus}</span>
-          </div>
-        </button>`;
-      }).join('');
-      row.querySelectorAll('[data-hand-id]').forEach(el => {
-        el.addEventListener('click', () => {
-          SFX.click();
-          const uid = el.dataset.handId;
-          const card = state.hand.find(x => x.uid === uid);
-          if (!card) return;
-          if (card.kind === 'ability') {
-            state.selectedHandIds = state.selectedHandIds.includes(uid) ? [] : [uid];
-          } else {
-            state.selectedHandIds = state.selectedHandIds.filter(id => {
-              const cc = state.hand.find(x => x.uid === id);
-              return cc && cc.kind === 'ingredient';
-            });
-            if (state.selectedHandIds.includes(uid)) state.selectedHandIds = state.selectedHandIds.filter(id => id !== uid);
-            else state.selectedHandIds.push(uid);
-          }
-          if (state.selectedHandIds.includes(uid)) {
-            showCardDetail(card);
-          } else if (state.selectedHandIds.length > 0) {
-            const lastCard = state.hand.find(x => x.uid === state.selectedHandIds[state.selectedHandIds.length - 1]);
-            showCardDetail(lastCard);
-          } else {
-            state.detailStripHtml = '';
-          }
-          if (state.isScriptedTut && state.tutorialActive) {
-            if (state.coachIdx === 0 && uid === 'tut_t1') state.coachIdx = 1;
-            else if (state.coachIdx === 3 && uid === 'tut_t2') state.coachIdx = 4;
-            else if (state.coachIdx === 8 && uid === 'tut_p_tom2') state.coachIdx = 9;
-            else if (state.coachIdx === 10 && uid === 'tut_p_chk') state.coachIdx = 11;
-            else if (state.coachIdx === 11 && uid === 'tut_p_sc') state.coachIdx = 12;
-            else if (state.coachIdx === 14 && uid === 'tut_p_gin') state.coachIdx = 15;
-          }
-          render();
-        });
-      });
-    }
-
-    // ==================== EVENTS ====================
-    document.getElementById('btn-start-tutorial').addEventListener('click', () => startStage(1, true));
-    document.getElementById('btn-skip-tutorial').addEventListener('click', () => startStage(4, true));
-    document.getElementById('btn-home-rules').addEventListener('click', openRulesModal);
-    document.getElementById('btn-open-rules').addEventListener('click', openRulesModal);
-    document.getElementById('btn-orient-landscape').addEventListener('click', () => { SFX.click(); setOrientation('landscape'); });
-    document.getElementById('btn-orient-portrait').addEventListener('click', () => { SFX.click(); setOrientation('portrait'); });
-    document.getElementById('btn-hud-orient').addEventListener('click', () => { SFX.click(); setOrientation(orientation === 'portrait' ? 'landscape' : 'portrait'); });
-    document.getElementById('btn-open-discard').addEventListener('click', () => { SFX.click(); openDiscardModal('player'); });
-    document.getElementById('btn-open-enemy-owned').addEventListener('click', () => { SFX.click(); openEnemyOwnedModal(); });
-    document.getElementById('btn-open-enemy-discard').addEventListener('click', () => { SFX.click(); openDiscardModal('enemy'); });
-    document.getElementById('btn-open-log').addEventListener('click', openLogModal);
-    document.getElementById('btn-enemy-info').addEventListener('click', () => openEnemyIntroModal(state.enemy));
-    document.getElementById('modal-close').addEventListener('click', closeModal);
-    document.getElementById('modal-overlay').addEventListener('click', (e) => { if (e.target.id === 'modal-overlay') closeModal(); });
-    document.getElementById('detail-strip-close').addEventListener('click', () => { state.detailStripHtml = ''; render(); });
-
-    const toggleSound = () => {
-      soundEnabled = !soundEnabled;
-      document.getElementById('btn-toggle-sound').textContent = soundEnabled ? '🔊' : '🔇';
-      document.getElementById('btn-home-sound').textContent = soundEnabled ? '🔊 音效：开' : '🔇 音效：关';
-    };
-    document.getElementById('btn-toggle-sound').addEventListener('click', toggleSound);
-    document.getElementById('btn-home-sound').addEventListener('click', toggleSound);
-    document.getElementById('btn-back-home').addEventListener('click', () => {
-      document.getElementById('game-screen').classList.add('hidden');
-      document.getElementById('home-screen').classList.remove('hidden');
-    });
-    document.getElementById('btn-tut-next').addEventListener('click', () => {
-      const steps = TUTORIAL_STEPS[state.stage] || [];
-      if (state.tutorialStep < steps.length - 1) state.tutorialStep++;
-      else state.tutorialActive = false;
-      render();
-    });
-    document.getElementById('btn-tut-dismiss').addEventListener('click', () => { state.tutorialActive = false; render(); });
-
-    ['kitchen', 'hunting', 'owned', 'reserved'].forEach(t => {
-      document.getElementById(`tab-${t}`).addEventListener('click', () => { state.activeMidTab = t; if (t === 'owned') advanceCoach(6); if (t === 'hunting' && state.isHuntTut && state.huntCoachIdx === 0) state.huntCoachIdx = 1; SFX.click(); render(); });
-    });
-
-    document.getElementById('btn-act-discard').addEventListener('click', discardSelectedForStamina);
-    document.getElementById('btn-act-ability').addEventListener('click', playSelectedAbility);
-    document.getElementById('btn-act-stage').addEventListener('click', () => {
-      const openCw = state.cookware.find(cw => !cw.rested && cw.frozen === 0 && !cw.dish && cw.staged.length < cw.cap);
-      if (openCw) stageSelectedToCookware(openCw.id);
-      else showToast('无可用厨具！', 'rose');
-    });
-    document.getElementById('btn-act-serve').addEventListener('click', () => serveToSelected(null));
-    document.getElementById('btn-refresh-hall').addEventListener('click', refreshHallPaid);
-    document.getElementById('btn-reserve-selected').addEventListener('click', reserveSelected);
-    document.getElementById('btn-reserve-blind').addEventListener('click', reserveBlind);
-    document.getElementById('btn-end-turn').addEventListener('click', endPlayerTurn);
-    document.getElementById('poke-skip').addEventListener('click', () => { state.skipEnemyAnim = true; });
-    document.getElementById('tut-skip-float').addEventListener('click', () => { state.tutorialActive = false; state.isHuntTut = false; updateCoach(); render(); });
-    window.addEventListener('resize', () => { fitGameStage(); if (state.screen === 'game') updateCoach(); });
-    window.addEventListener('orientationchange', () => { setTimeout(() => { fitGameStage(); if (state.screen === 'game') updateCoach(); }, 80); });
-
-    // Keyboard shortcuts
-    window.addEventListener('keydown', (e) => {
-      if (state.screen !== 'game') return;
-      const modalOpen = !document.getElementById('modal-overlay').classList.contains('hidden');
-      if (e.key === 'Escape') {
-        if (modalOpen) closeModal();
-        else { state.selectedHandIds = []; state.selectedCustomerId = null; state.detailStripHtml = ''; render(); }
-        return;
-      }
-      if (modalOpen || state.gameOver) return;
-      const k = e.key.toLowerCase();
-      if (/^[1-9]$/.test(k)) {
-        const c = state.hand[Number(k) - 1];
-        if (!c) return;
-        SFX.click();
-        if (c.kind === 'ability') state.selectedHandIds = state.selectedHandIds.includes(c.uid) ? [] : [c.uid];
-        else {
-          state.selectedHandIds = state.selectedHandIds.filter(id => state.hand.find(x => x.uid === id)?.kind === 'ingredient');
-          state.selectedHandIds = state.selectedHandIds.includes(c.uid) ? state.selectedHandIds.filter(id => id !== c.uid) : [...state.selectedHandIds, c.uid];
-        }
-        if (state.selectedHandIds.includes(c.uid)) {
-          showCardDetail(c);
-        } else if (state.selectedHandIds.length > 0) {
-          const lastCard = state.hand.find(x => x.uid === state.selectedHandIds[state.selectedHandIds.length - 1]);
-          showCardDetail(lastCard);
-        } else {
-          state.detailStripHtml = '';
-        }
-        render(); return;
-      }
-      if (k === 'arrowright' || k === 'arrowleft') {
-        if (!state.hall.length) return;
-        const idx = state.selectedCustomerZone === 'hall' ? state.hall.findIndex(c => c.uid === state.selectedCustomerId) : -1;
-        const next = state.hall[(idx + (k === 'arrowright' ? 1 : -1) + state.hall.length) % state.hall.length];
-        state.selectedCustomerZone = 'hall'; state.selectedCustomerId = next.uid; showCustomerDetail(next); SFX.click(); render(); return;
-      }
-      if (k === 'd') discardSelectedForStamina();
-      else if (k === 'a') playSelectedAbility();
-      else if (k === 'c') {
-        const openCw = state.cookware.find(cw => !cw.rested && cw.frozen === 0 && !cw.dish && cw.staged.length < cw.cap);
-        if (getSelectedHand().some(c => c.kind === 'ingredient') && openCw) stageSelectedToCookware(openCw.id);
-        else {
-          const toCook = state.cookware.find(cw => !cw.rested && cw.frozen === 0 && !cw.dish && cw.staged.length > 0 && state.stamina >= cw.cost);
-          if (toCook) cookInCookware(toCook.id);
-        }
-      } else if (k === 's') serveToSelected(null);
-      else if (k === 'r') { if (state.selectedCustomerZone === 'hall' && state.selectedCustomerId) reserveSelected(); else reserveBlind(); }
-      else if (k === 'h') { state.activeMidTab = state.activeMidTab === 'hunting' ? 'kitchen' : 'hunting'; render(); }
-      else if (k === 'e') endPlayerTurn();
-    });
-
-    setOrientation(orientation);
-    renderHome();
-  })();
-  </script>
+  <!-- 1. 数据注册表与基础配置 -->
+  <script src="js/data/card_registry.js"></script>
+  <script src="js/data/enemies.js"></script>
+  <script src="js/data/recipes.js"></script>
+  <script src="js/data/tutorial_data.js"></script>
+
+  <!-- 2. 独立卡牌文件（代号 00001 ~ 00045，详表见 CARD_TABLE.md） -->
+  <script src="cards/00001.js"></script>
+  <script src="cards/00002.js"></script>
+  <script src="cards/00003.js"></script>
+  <script src="cards/00004.js"></script>
+  <script src="cards/00005.js"></script>
+  <script src="cards/00006.js"></script>
+  <script src="cards/00007.js"></script>
+  <script src="cards/00008.js"></script>
+  <script src="cards/00009.js"></script>
+  <script src="cards/00010.js"></script>
+  <script src="cards/00011.js"></script>
+  <script src="cards/00012.js"></script>
+  <script src="cards/00013.js"></script>
+  <script src="cards/00014.js"></script>
+  <script src="cards/00015.js"></script>
+  <script src="cards/00016.js"></script>
+  <script src="cards/00017.js"></script>
+  <script src="cards/00018.js"></script>
+  <script src="cards/00019.js"></script>
+  <script src="cards/00020.js"></script>
+  <script src="cards/00021.js"></script>
+  <script src="cards/00022.js"></script>
+  <script src="cards/00023.js"></script>
+  <script src="cards/00024.js"></script>
+  <script src="cards/00025.js"></script>
+  <script src="cards/00026.js"></script>
+  <script src="cards/00027.js"></script>
+  <script src="cards/00028.js"></script>
+  <script src="cards/00029.js"></script>
+  <script src="cards/00030.js"></script>
+  <script src="cards/00031.js"></script>
+  <script src="cards/00032.js"></script>
+  <script src="cards/00033.js"></script>
+  <script src="cards/00034.js"></script>
+  <script src="cards/00035.js"></script>
+  <script src="cards/00036.js"></script>
+  <script src="cards/00037.js"></script>
+  <script src="cards/00038.js"></script>
+  <script src="cards/00039.js"></script>
+  <script src="cards/00040.js"></script>
+  <script src="cards/00041.js"></script>
+  <script src="cards/00042.js"></script>
+  <script src="cards/00043.js"></script>
+  <script src="cards/00044.js"></script>
+  <script src="cards/00045.js"></script>
+
+  <!-- 3. 核心模块 -->
+  <script src="js/core/audio.js"></script>
+  <script src="js/core/state.js"></script>
+  <script src="js/core/viewport.js"></script>
+  <script src="js/core/deck.js"></script>
+
+  <!-- 4. 游戏逻辑系统 -->
+  <script src="js/systems/cooking.js"></script>
+  <script src="js/systems/tutorial.js"></script>
+  <script src="js/systems/ai.js"></script>
+  <script src="js/systems/combat.js"></script>
+  <script src="js/systems/hunting.js"></script>
+
+  <!-- 5. 界面渲染与弹窗 -->
+  <script src="js/ui/modals.js"></script>
+  <script src="js/ui/render.js"></script>
+  <script src="js/ui/interactions.js"></script>
+
+  <!-- 6. 启动入口 -->
+  <script src="js/main.js"></script>
 </body>
 </html>
