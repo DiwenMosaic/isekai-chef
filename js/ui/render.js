@@ -326,6 +326,8 @@ function renderMidPanels() {
 
 function renderHand() {
   const row = document.getElementById('hand-row');
+  // 竖屏手牌可横向滚动：重绘会清空 scrollLeft，这里先记下，渲染完还原，避免选中/出牌后手牌“跳回最左”
+  const prevScrollLeft = row.scrollLeft;
   const count = state.hand.length;
   const mid = (count - 1) / 2;
   const isPortrait = orientation === 'portrait';
@@ -399,4 +401,7 @@ function renderHand() {
       render();
     });
   });
+
+  // 还原重绘前的手牌横向滚动位置（竖屏）
+  if (orientation === 'portrait') row.scrollLeft = prevScrollLeft;
 }

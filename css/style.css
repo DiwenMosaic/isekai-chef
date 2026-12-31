@@ -78,7 +78,13 @@ html, body {
 #game-stage.mode-portrait .hs-endturn-inner br { display: none; }
 #game-stage.mode-portrait #panel-owned { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; max-height: 98px; }
 #game-stage.mode-portrait #player-dock-actions .kbd-hint { display: none; }
-#game-stage.mode-portrait .hs-hand-tray { height: 140px; justify-content: flex-start; overflow-x: auto; padding: 14px 10px 10px; gap: 10px; }
+#game-stage.mode-portrait .hs-hand-tray {
+  height: 140px; justify-content: flex-start; overflow-x: auto; padding: 14px 10px 10px; gap: 10px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+/* 竖屏手牌手势：触屏横向滑动交给浏览器原生滚动看牌（鼠标横拖/滚轮由 JS 处理），纵向拖拽出牌 */
+#game-stage.mode-portrait .hs-hand-tray [data-hand-id] { touch-action: pan-x; }
 #game-stage.mode-portrait .hs-card { width: 82px; height: 112px; margin-left: 0 !important; transform: none !important; }
 #game-stage.mode-portrait .hs-card:first-child { margin-left: 0; }
 #game-stage.mode-portrait .hs-card-art { height: 44px; font-size: 22px; }

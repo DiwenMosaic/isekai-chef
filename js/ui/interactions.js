@@ -451,7 +451,8 @@
   // ==================== GLOBAL POINTER DELEGATION ====================
   function onPointerOver(e) {
     if (e.pointerType !== 'mouse') return;
-    if (dragState && dragState.active) return;
+    // 正在按住拖拽 / 横滑滚动手牌时不弹预览
+    if (dragState) return;
     const target = e.target.closest('[data-hand-id], [data-hall-id], [data-res-id], [data-rest-cus], [data-cw-id], [data-ecw-id], #btn-enemy-info, [data-select-mon]');
     if (!target) return;
     if (activePreviewEl === target) return;
@@ -525,9 +526,31 @@
 
   function onPointerMove(e) {
     if (!dragState || e.pointerId !== dragState.pointerId) return;
-    const dist = Math.hypot(e.clientX - dragState.startClientX, e.clientY - dragState.startClientY);
+    const dx = e.clientX - dragState.startClientX;
+    const dy = e.clientY - dragState.startClientY;
+    const dist = Math.hypot(dx, dy);
     if (!dragState.active) {
+      // 手指一旦移动就取消长按预览，避免滑动看牌时误弹卡牌预览
+      if (pressTimer && dist > 6) { clearTimeout(pressTimer); pressTimer = null; }
       if (dist < DRAG_THRESHOLD_PX) return;
+      // 竖屏手牌（触屏/鼠标/笔统一）：横向主导 = 左右滑动看手牌，纵向主导 = 拖拽出牌
+      const fromHand = dragState.type === 'ingredient' || dragState.type === 'ability';
+      if (fromHand && orientation === 'portrait') {
+        if (dragState.axisLocked === 'scroll') {
+          // 触屏由浏览器原生滚动接管；鼠标/触控笔没有原生横滑，这里手动滚动托盘
+          if (e.pointerType !== 'touch') {
+            const tray = document.getElementById('hand-row');
+            if (tray) tray.scrollLeft = dragState.scrollStartLeft - dx;
+          }
+          return;
+        }
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          dragState.axisLocked = 'scroll';
+          dragState.scrollStartLeft = document.getElementById('hand-row')?.scrollLeft || 0;
+          hideCardPreview();
+          return;
+        }
+      }
       // Enter drag mode! Cancel any preview immediately
       hideCardPreview();
       dragState.active = true;
@@ -574,7 +597,11 @@
     const d = dragState;
     dragState = null;
 
-    if (!d.active) return;
+    if (!d.active) {
+      // 横滑看牌的手势结束后抑制一次误触 click（避免松手瞬间选中卡牌）
+      if (d.axisLocked === 'scroll') lastDragEndAt = Date.now();
+      return;
+    }
     lastDragEndAt = Date.now();
     if (d.sourceEl) d.sourceEl.classList.remove('is-dragging');
     const hit = findDropHit(e.clientX, e.clientY, d);
@@ -622,6 +649,19 @@
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerCancel);
     stage.addEventListener('click', onClickCapture, true);
+
+    // 竖屏鼠标：滚轮在托盘上滚动即可横向翻阅全部手牌
+    const handTray = document.getElementById('hand-row');
+    if (handTray) {
+      handTray.addEventListener('wheel', (e) => {
+        if (orientation !== 'portrait') return;
+        if (handTray.scrollWidth <= handTray.clientWidth + 1) return;
+        const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        if (!delta) return;
+        handTray.scrollLeft += delta;
+        e.preventDefault();
+      }, { passive: false });
+    }
 
     const discDrop = document.getElementById('hs-discard-drop');
     if (discDrop) discDrop.addEventListener('click', () => discardSelectedForStamina());
