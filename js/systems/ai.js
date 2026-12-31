@@ -16,7 +16,7 @@ function startStage(stageNum, showIntro = true) {
   state.enemySkillCooldown = 0;
   state.playerHallHalved = false;
 
-  state.customerDeck = createCustomerDeck(); state.hall = [];
+  state.customerDeck = createCustomerDeck(stageNum); state.hall = [];
   state.selectedHandIds = []; state.selectedCustomerId = null; state.selectedCustomerZone = null;
   state.detailStripHtml = ''; state.activeMidTab = 'kitchen';
   state.huntingUnlocked = stageNum >= 3; state.inHunting = false;

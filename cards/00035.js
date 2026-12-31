@@ -19,6 +19,7 @@ window.ChefGame.registerCard({
     "desc": "对当前狩猎中的野生动物造成1点伤害。"
   },
   "effect": "**休息**：对当前狩猎中的野生动物造成1点伤害。",
+  "requiresHunting": true,
   "flavorText": "翡翠林地的骄傲，箭矢比餐叉还准。",
   "code": "00035",
   "category": "customer"

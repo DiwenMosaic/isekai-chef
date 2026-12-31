@@ -13,9 +13,12 @@ function createDeck(stage) {
   return shuffle(cards);
 }
 
-function createCustomerDeck() {
+function createCustomerDeck(stage = 3) {
   const deck = [];
+  const huntingUnlocked = stage >= 3;
   CUSTOMER_POOL.forEach(c => {
+    // 依赖狩猎的顾客在第 1、2 关（狩猎未解锁）不会出现
+    if (c.requiresHunting && !huntingUnlocked) return;
     const copies = c.traffic <= 11 ? 2 : 1;
     for (let i = 0; i < copies; i++) deck.push({ ...c, uid: nextUid('cus'), rested: false, eaten: 0, fedDelic: 0 });
   });
