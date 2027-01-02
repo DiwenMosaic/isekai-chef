@@ -24,4 +24,12 @@ window.ChefGame.registerCard({
   "flavorText": "洞窟中散发幽蓝微光的菌子，火候不够会让人产生幻觉。",
   "code": "00004",
   "category": "ingredient"
+,
+  effects: [
+    {
+      timing: 'onCalcRawServe',
+      optional: false,
+      apply: (ctx) => { if (ctx.rng() < 0.5) ctx.setPoison('荧光茸'); }
+    }
+  ]
 });

@@ -1,25 +1,12 @@
 /**
- * 食谱联动表
+ * 菜谱卡组兼容别名：真实菜肴卡已独立迁移至 cards/00046.js ~ cards/00049.js，
+ * 与普通卡牌完全同一套注册机制。
+ * 注意：本文件先于 cards/*.js 加载，因此这里必须用 getter 延迟求值，不能在加载时过滤。
  */
-window.ChefGame.RECIPES = [
-  {
-    "name": "菌菇鸡汤",
-    "req": "雉科 + 真菌",
-    "bonus": "+1 美味，上菜后大厅全员客流+5"
-  },
-  {
-    "name": "月光葱爆肉",
-    "req": "动物 + (石蒜科/姜科)",
-    "bonus": "+2 美味"
-  },
-  {
-    "name": "龙炎烤肉",
-    "req": "动物/龙族 + 辣味",
-    "bonus": "+4 美味，额外客流+3"
-  },
-  {
-    "name": "圣果拼盘",
-    "req": "≥2张 水果",
-    "bonus": "+2 美味，抽1卡并恢复1精力"
+Object.defineProperty(window.ChefGame, 'RECIPES', {
+  configurable: true,
+  enumerable: true,
+  get() {
+    return window.ChefGame.cardList.filter(c => c.category === 'recipe');
   }
-];
+});

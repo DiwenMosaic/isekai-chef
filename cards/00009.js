@@ -25,4 +25,13 @@ window.ChefGame.registerCard({
   "flavorText": "草原王族饲养的灵牛，霜降纹路如金色脉络。",
   "code": "00009",
   "category": "ingredient"
+,
+  effects: [
+    {
+      timing: 'onServed',
+      optional: false,
+      condition: (ctx) => ctx.isCooked && ctx.isSolo,
+      apply: (ctx) => { ctx.draw(ctx.seat, 1); }
+    }
+  ]
 });

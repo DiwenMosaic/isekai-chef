@@ -22,4 +22,12 @@ window.ChefGame.registerCard({
   "flavorText": "背篓里总装着稀奇古怪的香料。",
   "code": "00030",
   "category": "customer"
+,
+  effects: [
+    {
+      timing: 'onRest',
+      optional: false,
+      apply: (ctx) => { ctx.searchDeckRandom(ctx.seat, c => c.kind === 'ingredient' && (c.tags || []).includes('植物'), 1); }
+    }
+  ]
 });

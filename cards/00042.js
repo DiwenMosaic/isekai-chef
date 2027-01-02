@@ -18,4 +18,6 @@ window.ChefGame.registerCard({
   "flavorText": "厌倦了宫廷冷宴，偷偷溜出王宫觅食。",
   "code": "00042",
   "category": "customer"
+,
+  effects: [{ timing: 'onAcquired', optional: false, apply: (ctx) => { ctx.gainStamina(ctx.seat, 2); } }]
 });

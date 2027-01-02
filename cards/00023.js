@@ -23,4 +23,6 @@ window.ChefGame.registerCard({
   "effect": "上菜后抽2张牌。",
   "code": "00023",
   "category": "monster"
+,
+  effects: [{ timing: 'onServed', optional: false, apply: (ctx) => { ctx.draw(ctx.seat, 2); } }]
 });

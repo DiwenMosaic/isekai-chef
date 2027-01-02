@@ -15,4 +15,12 @@ window.ChefGame.registerCard({
   "effect": "抽2张牌。",
   "code": "00016",
   "category": "ability"
+,
+  effects: [
+    {
+      timing: 'onPlay',
+      optional: false,
+      apply: (ctx) => { ctx.draw(ctx.seat, 2); }
+    }
+  ]
 });

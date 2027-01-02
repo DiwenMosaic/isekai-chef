@@ -23,4 +23,9 @@ window.ChefGame.registerCard({
   "flavorText": "她的微笑决定着谁能接到最肥美的委托。",
   "code": "00039",
   "category": "customer"
+,
+  effects: [
+    { timing: 'onAcquired', optional: false, apply: (ctx) => { ctx.buffHallTraffic(1); } },
+    { timing: 'onRest', optional: false, apply: (ctx) => { if (!ctx.buffRandomHallCustomer(2)) ctx.gainStamina(ctx.seat, 1); } }
+  ]
 });

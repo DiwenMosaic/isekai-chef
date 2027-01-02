@@ -42,8 +42,8 @@
   <!-- Floating Combat / Gain FX Layer -->
   <div id="hs-fx-layer" class="absolute inset-0 pointer-events-none z-[140] overflow-hidden"></div>
 
-  <!-- Ability Cast Zone Indicator (shown only while dragging ability card) -->
-  <div id="hs-cast-zone" class="hs-cast-zone">✨ 松手施放能力卡</div>
+  <!-- Ability Cast Zone Indicator (clickable or droppable while casting ability card) -->
+  <button id="hs-cast-zone" class="hs-cast-zone" type="button">✨ 点击此处或松手施放能力卡</button>
 
   <!-- VN Dialogue Overlay -->
   <div id="vn-overlay">
@@ -91,8 +91,8 @@
             <button id="btn-orient-landscape" class="orient-btn rounded-lg py-1.5 text-xs font-bold border border-transparent text-amber-100/80">🖥️ 横屏 3:2</button>
             <button id="btn-orient-portrait" class="orient-btn rounded-lg py-1.5 text-xs font-bold border border-transparent text-amber-100/80">📱 竖屏 9:16</button>
           </div>
-          <button id="btn-start-tutorial" class="btn-gold rounded-xl px-4 py-2.5 text-sm">📖 开始挑战（含新手引导）</button>
-          <button id="btn-skip-tutorial" class="btn-slate rounded-xl px-4 py-2 text-xs font-semibold">⚡ 跳过新手教程（从第4关开始）</button>
+          <button id="btn-start-tutorial" class="btn-gold rounded-xl px-4 py-2.5 text-sm">📖 开始挑战</button>
+          <button id="btn-skip-tutorial" class="btn-slate rounded-xl px-4 py-2 text-xs font-semibold">⚡ 跳过教程 · 第4关起</button>
           <div class="flex items-center justify-between text-xs text-amber-100/75 px-1">
             <button id="btn-home-rules" class="underline hover:text-amber-300">规则/食谱</button>
             <button id="btn-home-sound" class="hover:text-amber-300">🔊 音效：开</button>
@@ -102,7 +102,7 @@
 
       <div class="mt-5">
         <div class="flex items-center justify-between mb-2.5">
-          <h2 class="text-sm sm:text-base font-bold text-amber-200">五大强敌（含基础实战关与第3关狩猎教学）</h2>
+          <h2 class="text-sm sm:text-base font-bold text-amber-200">五大强敌</h2>
           <span class="text-[11px] text-amber-100/60">点击卡片直接入座开战</span>
         </div>
         <div id="home-enemy-grid" class="grid grid-cols-5 gap-2.5"></div>
@@ -190,12 +190,12 @@
         <div class="flex items-center justify-between gap-2 mb-1">
           <div class="flex items-center gap-2 text-[11px] font-extrabold text-amber-200">
             <span>🍽️ 大厅（牌堆 <span id="deck-customer-count">0</span>）</span>
-            <span class="hs-hint-text text-[10px] font-medium text-amber-100/70">悬停/长按看详情 · 拖食材或菜肴上菜</span>
+            <span class="hs-hint-text text-[10px] font-medium text-amber-100/70">悬停或长按看详情 · 点击或拖拽出牌</span>
           </div>
           <div class="flex items-center gap-1">
-            <button id="btn-refresh-hall" class="btn-slate rounded-lg px-2 py-0.5 text-[10px] font-bold" title="花费1精力重置大厅所有顾客">🔄刷新(1⚡)</button>
-            <button id="btn-reserve-blind" class="btn-slate rounded-lg px-2 py-0.5 text-[10px] font-bold">🎴盲约(1⚡)</button>
-            <button id="btn-reserve-selected" class="btn-slate rounded-lg px-2 py-0.5 text-[10px] font-bold" disabled>📌预约(1⚡)</button>
+            <button id="btn-refresh-hall" class="btn-slate rounded-lg px-2 py-0.5 text-[10px] font-bold" title="花费1精力重置大厅所有顾客">🔄刷新 1⚡</button>
+            <button id="btn-reserve-blind" class="btn-slate rounded-lg px-2 py-0.5 text-[10px] font-bold">🎴盲约 1⚡</button>
+            <button id="btn-reserve-selected" class="btn-slate rounded-lg px-2 py-0.5 text-[10px] font-bold" disabled>📌预约 1⚡</button>
           </div>
         </div>
         <div id="hall-grid" class="grid grid-cols-6 gap-2"></div>
@@ -211,7 +211,7 @@
               <button id="tab-owned" class="hs-tab">👑 已有(<span id="owned-count">0</span>)</button>
               <button id="tab-reserved" class="hs-tab">📌 预约(<span id="reserved-count">0</span>/3)</button>
             </div>
-            <span id="hs-mid-hint" class="hs-hint-text text-[10px] text-amber-100/65">拖食材入锅 · 点锅烹饪 · 拖菜上菜</span>
+            <span id="hs-mid-hint" class="hs-hint-text text-[10px] text-amber-100/65">食材入锅后可点击厨具或亮起的菜谱卡组融合</span>
           </div>
 
           <!-- 3 Cookware Stations -->
@@ -257,11 +257,12 @@
             <span id="hunting-status-indicator" class="hidden px-2 py-0.5 rounded-full bg-rose-900/90 border border-rose-400/60 text-rose-100 text-[10px] font-bold">🏹狩猎中</span>
           </div>
 
-          <div id="player-dock-actions" class="flex flex-wrap items-center gap-1">
-            <button id="btn-act-discard" class="btn-slate touch-btn rounded-lg px-2 py-0.5 text-[10px] font-bold" disabled>♻️弃+2⚡<span class="kbd-hint">D</span></button>
-            <button id="btn-act-ability" class="btn-gold touch-btn rounded-lg px-2 py-0.5 text-[10px]" disabled>✨能力<span class="kbd-hint">A</span></button>
-            <button id="btn-act-stage" class="btn-slate touch-btn rounded-lg px-2 py-0.5 text-[10px] font-bold" disabled>🍲入锅<span class="kbd-hint">C</span></button>
-            <button id="btn-act-serve" class="btn-emerald touch-btn rounded-lg px-2.5 py-0.5 text-[10px]" disabled>🛎️上菜<span class="kbd-hint">S</span></button>
+          <div id="player-dock-actions" class="flex flex-wrap items-center gap-1.5">
+            <button id="btn-recipe-deck" class="hs-recipe-btn" title="菜谱卡组：锅内凑齐材料时高亮，选择菜肴卡融合烹饪">
+              <span>📖 菜谱卡组</span>
+              <span id="recipe-deck-count" class="hs-recipe-count">8</span>
+              <span id="recipe-ready-badge" class="hidden hs-recipe-badge">可融合</span>
+            </button>
           </div>
         </div>
 
@@ -286,7 +287,7 @@
   <script src="js/data/recipes.js"></script>
   <script src="js/data/tutorial_data.js"></script>
 
-  <!-- 2. 独立卡牌文件（代号 00001 ~ 00045，详表见 CARD_TABLE.md） -->
+  <!-- 2. 独立卡牌文件（代号 00001 ~ 00049，详表见 CARD_TABLE.md） -->
   <script src="cards/00001.js"></script>
   <script src="cards/00002.js"></script>
   <script src="cards/00003.js"></script>
@@ -332,26 +333,33 @@
   <script src="cards/00043.js"></script>
   <script src="cards/00044.js"></script>
   <script src="cards/00045.js"></script>
+  <script src="cards/00046.js"></script>
+  <script src="cards/00047.js"></script>
+  <script src="cards/00048.js"></script>
+  <script src="cards/00049.js"></script>
 
-  <!-- 3. 核心模块 -->
+  <!-- 3. 规则内核（零 DOM，双座位对称，必须在 state.js 之前加载） -->
+  <script src="js/engine/core.js"></script>
+
+  <!-- 4. 核心模块 -->
   <script src="js/core/audio.js"></script>
   <script src="js/core/state.js"></script>
   <script src="js/core/viewport.js"></script>
   <script src="js/core/deck.js"></script>
 
-  <!-- 4. 游戏逻辑系统 -->
+  <!-- 5. 游戏逻辑系统 -->
   <script src="js/systems/cooking.js"></script>
   <script src="js/systems/tutorial.js"></script>
   <script src="js/systems/ai.js"></script>
   <script src="js/systems/combat.js"></script>
   <script src="js/systems/hunting.js"></script>
 
-  <!-- 5. 界面渲染与弹窗 -->
+  <!-- 6. 界面渲染与弹窗 -->
   <script src="js/ui/modals.js"></script>
   <script src="js/ui/render.js"></script>
   <script src="js/ui/interactions.js"></script>
 
-  <!-- 6. 启动入口 -->
+  <!-- 7. 启动入口 -->
   <script src="js/main.js"></script>
 </body>
 </html>

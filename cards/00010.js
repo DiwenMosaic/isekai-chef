@@ -20,7 +20,7 @@ window.ChefGame.registerCard({
   "baseVal": 1,
   "cookBonus": 3,
   "copyCount": 2,
-  "effect": "与**动物**或**龙族**烹饪时触发**龙炎烤肉**（美味值+4，上菜后客流量+3）。",
+  "effect": "无。",
   "flavorText": "生长在龙巢边缘的炎晶辣果，入口如灼热龙息。",
   "code": "00010",
   "category": "ingredient"

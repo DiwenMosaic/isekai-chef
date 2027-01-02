@@ -23,4 +23,9 @@ window.ChefGame.registerCard({
   "flavorText": "一顿美食能换来三首传唱王都的民谣。",
   "code": "00033",
   "category": "customer"
+,
+  effects: [
+    { timing: 'onAcquired', optional: false, apply: (ctx) => { ctx.draw(ctx.seat, 1); } },
+    { timing: 'onRest', optional: false, apply: (ctx) => { ctx.draw(ctx.seat, 1); } }
+  ]
 });

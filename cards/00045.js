@@ -18,4 +18,12 @@ window.ChefGame.registerCard({
   "flavorText": "衣衫褴褛地坐在门口，吓跑了不少讲究的客人。",
   "code": "00045",
   "category": "vagabond"
+,
+  effects: [
+    {
+      timing: 'onAura',
+      optional: false,
+      apply: (ctx) => { if (ctx.inHall) ctx.halve(); }
+    }
+  ]
 });

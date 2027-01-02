@@ -22,4 +22,6 @@ window.ChefGame.registerCard({
   "flavorText": "只要菜够香，金币从来不是问题。",
   "code": "00041",
   "category": "customer"
+,
+  effects: [{ timing: 'onRest', optional: false, apply: (ctx) => { ctx.addGold(ctx.seat, 10); } }]
 });

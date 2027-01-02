@@ -20,7 +20,7 @@ window.ChefGame.registerCard({
   "baseVal": 0,
   "cookBonus": 1,
   "copyCount": 3,
-  "effect": "与**动物**食材烹饪的菜肴美味值+2。",
+  "effect": "无。",
   "flavorText": "在月色下凝露生长的香葱，是解腥提鲜的常用配料。",
   "code": "00001",
   "category": "ingredient"

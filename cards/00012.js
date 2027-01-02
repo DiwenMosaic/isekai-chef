@@ -24,4 +24,16 @@ window.ChefGame.registerCard({
   "flavorText": "来自风暴海域的巨型鱿足，鲜味浓烈。",
   "code": "00012",
   "category": "ingredient"
+,
+  effects: [
+    {
+      timing: 'onCalcCook',
+      optional: false,
+      apply: (ctx) => {
+        if (ctx.hasTag('石蒜科') || ctx.hasTag('姜科') || ctx.hasFlavor('辣')) {
+          ctx.addBonus(3, '【深海魔鱿】美味+3');
+        }
+      }
+    }
+  ]
 });

@@ -24,4 +24,6 @@ window.ChefGame.registerCard({
   "effect": "上菜后弃掉大厅所有**流浪汉**，客流量+6。",
   "code": "00027",
   "category": "monster"
+,
+  effects: [{ timing: 'onServed', optional: false, apply: (ctx) => { ctx.purgeHallVagabonds(); ctx.pendingTraffic(6); } }]
 });

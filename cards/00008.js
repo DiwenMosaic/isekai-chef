@@ -25,4 +25,24 @@ window.ChefGame.registerCard({
   "flavorText": "皮糙肉厚的山林豪猪，搭配得当便是顶级大菜。",
   "code": "00008",
   "category": "ingredient"
+,
+  effects: [
+    {
+      timing: 'onCalcRawServe',
+      optional: false,
+      apply: (ctx) => { ctx.setPoison('岩甲野猪'); }
+    },
+    {
+      timing: 'onCalcCook',
+      optional: false,
+      apply: (ctx) => {
+        if (ctx.ingredients.length === 1) ctx.setPoison('岩甲野猪');
+        if (ctx.hasTag('植物')) ctx.addBonus(2, '【岩甲野猪】与植物烹饪：美味+2');
+        if (ctx.countTag('动物') >= 2) {
+          ctx.addBonus(2, '【岩甲野猪】与动物烹饪：美味+2，上菜后检索1张动物食材');
+          ctx.onAfterServe((sCtx) => sCtx.searchDeckRandom(sCtx.seat, c => c.kind === 'ingredient' && (c.tags || []).includes('动物')));
+        }
+      }
+    }
+  ]
 });

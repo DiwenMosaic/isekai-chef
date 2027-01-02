@@ -108,23 +108,26 @@ function render() {
   const ds = document.getElementById('detail-strip');
   if (ds) ds.classList.add('hidden');
 
-  // Buttons & Hearthstone End Turn dial label
-  const sel = getSelectedHand();
-  const selIngs = sel.filter(c => c.kind === 'ingredient');
-  const selAbi = sel.length === 1 && sel[0].kind === 'ability';
+  // Buttons, Recipe Deck (Extra Deck) & Hearthstone End Turn dial label
   const target = getSelectedCustomer();
-  const readyDishes = state.cookware.filter(c => c.dish);
-  const canAddSat = target ? ((selIngs.length ? selIngs.filter(c => !c.freeRawSatiety).length : (readyDishes.length ? 1 : 0)) <= (target.satiety - (target.eaten || 0))) : false;
-
-  document.getElementById('btn-act-discard').disabled = !selIngs.length;
   const discDrop = document.getElementById('hs-discard-drop');
   if (discDrop) discDrop.disabled = state.isEnemyActing || state.gameOver;
-  document.getElementById('btn-act-ability').disabled = !selAbi || state.stamina < sel[0].cost;
-  document.getElementById('btn-act-stage').disabled = !selIngs.length;
-  document.getElementById('btn-act-serve').disabled = state.isEnemyActing || !(target && (selIngs.length || readyDishes.length) && canAddSat);
   document.getElementById('btn-end-turn').disabled = state.isEnemyActing;
   const etLbl = document.getElementById('endturn-label-main');
   if (etLbl) etLbl.innerHTML = state.isEnemyActing ? '敌方<br/>回合' : '结束<br/>回合';
+
+  // Yu-Gi-Oh style Recipe Deck button state
+  const recBtn = document.getElementById('btn-recipe-deck');
+  const recCnt = document.getElementById('recipe-deck-count');
+  const recBadge = document.getElementById('recipe-ready-badge');
+  const readyOpts = getActivatableRecipeOptions('player');
+  const affordableOpts = readyOpts.filter(o => o.canAfford);
+  if (recCnt) recCnt.textContent = state.recipeDeck.length;
+  if (recBtn) recBtn.classList.toggle('ready', affordableOpts.length > 0 && !state.isEnemyActing);
+  if (recBadge) {
+    recBadge.classList.toggle('hidden', readyOpts.length === 0);
+    recBadge.textContent = `可融合 ${new Set(readyOpts.map(o => o.recipe.id)).size}`;
+  }
 
   document.getElementById('btn-reserve-selected').disabled = !(state.selectedCustomerZone === 'hall' && target && state.stamina >= 1 && state.reservedCustomers.length < 3);
   document.getElementById('btn-refresh-hall').disabled = state.isEnemyActing || !(state.stamina >= 1 && state.customerDeck.length > 0);
@@ -133,6 +136,7 @@ function render() {
   renderHall();
   renderMidPanels();
   renderHand();
+  if (window.syncTargetingUI) window.syncTargetingUI();
   requestAnimationFrame(updateCoach);
 }
 
@@ -154,24 +158,7 @@ function renderHall() {
       </button>
     `;
   }).join('');
-  grid.querySelectorAll('[data-hall-id]').forEach(el => {
-    el.addEventListener('click', () => {
-      SFX.click();
-      const c = state.hall.find(x => x.uid === el.dataset.hallId);
-      if (!c) return;
-      if (state.selectedCustomerZone === 'hall' && state.selectedCustomerId === c.uid) {
-        state.selectedCustomerId = null; state.selectedCustomerZone = null; state.detailStripHtml = '';
-      } else {
-        state.selectedCustomerId = c.uid; state.selectedCustomerZone = 'hall'; showCustomerDetail(c);
-        if (state.isScriptedTut && state.tutorialActive) {
-          if (state.coachIdx === 1 && c.uid === 'tut_c1') state.coachIdx = 2;
-          else if (state.coachIdx === 4 && c.uid === 'tut_c1') state.coachIdx = 5;
-          else if (state.coachIdx === 16 && c.uid === 'tut_c_lady') state.coachIdx = 17;
-        }
-      }
-      render();
-    });
-  });
+  // Click handling is unified in interactions.js (click-to-target = drag-to-target)
 }
 
 function renderMidPanels() {
@@ -189,13 +176,17 @@ function renderMidPanels() {
   pk.innerHTML = state.cookware.map(cw => {
     const free = cw.cap - cw.staged.length;
     const stagedIcons = cw.staged.map(i => `<span class="text-xs leading-none" title="${i.name}">${i.icon}</span>`).join('');
+    const recipeReady = !cw.dish && cw.staged.length > 0 && getMatchingRecipes(cw.staged, state.recipeDeck).length > 0;
+    const dishUpgradeReady = cw.dish && !cw.dish.recipeId && getMatchingRecipes(cw.dish.ingredients, state.recipeDeck).length > 0;
     return `
-      <button data-cw-id="${cw.id}" class="cw-tile ${cw.dish ? 'has-dish' : ''} ${cw.frozen > 0 ? 'is-frozen' : ''} ${!cw.dish && cw.rested ? 'is-rested' : ''} rounded-xl p-2 flex flex-col items-center justify-between gap-1">
+      <button data-cw-id="${cw.id}" class="cw-tile ${cw.dish ? 'has-dish' : ''} ${recipeReady ? 'drop-valid-gold' : ''} ${cw.frozen > 0 ? 'is-frozen' : ''} ${!cw.dish && cw.rested ? 'is-rested' : ''} rounded-xl p-2 flex flex-col items-center justify-between gap-1">
         <div class="w-full flex items-center justify-between text-[10px]">
           <span class="font-black text-amber-200 truncate">${cw.name}</span>
           ${cw.dish
-            ? '<span class="px-1.5 py-0.5 rounded-full bg-emerald-400 text-stone-950 font-black text-[9px] shrink-0">拖去上菜</span>'
-            : `<span class="font-black text-amber-300 shrink-0">⚡${cw.cost}</span>`}
+            ? `<span class="px-1.5 py-0.5 rounded-full bg-emerald-400 text-stone-950 font-black text-[9px] shrink-0">${dishUpgradeReady ? '可融合' : '可上菜'}</span>`
+            : recipeReady
+              ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-300 text-stone-950 font-black text-[9px] shrink-0">✨可融合</span>'
+              : `<span class="font-black text-amber-300 shrink-0">⚡${cw.cost}</span>`}
         </div>
         <div class="flex items-center justify-center gap-1.5 min-h-[26px]">
           <span class="text-2xl leading-none">${cw.icon}</span>
@@ -203,18 +194,13 @@ function renderMidPanels() {
             ? `<div class="text-left leading-tight"><div class="text-[11px] font-black text-emerald-200">美味 ${cw.dish.total}</div><div class="text-[9px] text-emerald-100/80 truncate max-w-[78px]">${cw.dish.name.replace(/[《》]/g, '')}</div></div>`
             : stagedIcons ? `<div class="flex items-center gap-0.5 bg-stone-950/60 px-1.5 py-0.5 rounded-full border border-amber-300/35">${stagedIcons}</div>` : ''}
         </div>
-        <div class="text-[10px] font-bold ${cw.dish ? 'text-emerald-200' : 'text-amber-100/85'}">
-          ${cw.frozen > 0 ? `❄️ 冻结 ${cw.frozen} 回合` : cw.dish ? '按住拖动上菜 / 点击详情' : cw.rested ? '休息中' : `空位 ${free}/${cw.cap}${cw.staged.length ? ' · 点我烹饪' : ''}`}
+        <div class="text-[10px] font-bold ${cw.dish ? 'text-emerald-200' : recipeReady ? 'text-amber-200' : 'text-amber-100/85'}">
+          ${cw.frozen > 0 ? `❄️ 冻结 ${cw.frozen} 回合` : cw.dish ? '点击或拖动上菜' : cw.rested ? '休息中' : recipeReady ? '点菜谱卡组融合' : `空位 ${free}/${cw.cap}${cw.staged.length ? ' · 点锅烹饪' : ''}`}
         </div>
       </button>
     `;
   }).join('');
-  pk.querySelectorAll('[data-cw-id]').forEach(b => b.addEventListener('click', () => {
-    SFX.click();
-    if (window.hideCardPreview) window.hideCardPreview();
-    const cw = state.cookware.find(x => x.id === b.dataset.cwId);
-    if (cw) { openCookwareModal(cw, false); requestAnimationFrame(updateCoach); }
-  }));
+  // Click / drag handling unified in interactions.js (empty/staged cookware opens modal, ready dish enters serve targeting)
 
   // Hunting
   const ph = document.getElementById('panel-hunting');
@@ -238,10 +224,8 @@ function renderMidPanels() {
       </div>
     `;
     document.getElementById('btn-strike-mon').addEventListener('click', () => {
-      state.stamina -= m.atk;
-      damageMonster(1);
-      if (window.spawnFloatText) window.spawnFloatText(document.getElementById('panel-hunting'), '-1 HP', 'rose');
-      render();
+      // 全部结算交给统一引擎（扣精力、造成伤害、捕获战利品都走 STRIKE_HUNT）
+      strikeHuntMonster();
     });
     document.getElementById('btn-exit-hunt').addEventListener('click', exitHuntForceEnd);
   } else {
@@ -314,14 +298,7 @@ function renderMidPanels() {
           ${renderSatietyDots(c)}
         </button>`;
       }).join('')
-    : '<div class="col-span-3 text-center text-xs text-amber-100/55 border border-dashed border-amber-300/30 rounded-xl py-4">拖大厅顾客至此或用【预约】保留贵宾（0/3）</div>';
-  pr.querySelectorAll('[data-res-id]').forEach(b => b.addEventListener('click', () => {
-    const c = state.reservedCustomers.find(x => x.uid === b.dataset.resId);
-    if (!c) return;
-    state.selectedCustomerZone = 'reserved'; state.selectedCustomerId = c.uid; showCustomerDetail(c);
-    if (c.uid === 'tut_c_lady') advanceCoach(19);
-    SFX.click(); render();
-  }));
+    : '<div class="col-span-3 text-center text-xs text-amber-100/55 border border-dashed border-amber-300/30 rounded-xl py-4">拖入大厅顾客或点预约保留贵宾 · 0/3</div>';
 }
 
 function renderHand() {
@@ -366,42 +343,7 @@ function renderHand() {
     </button>`;
   }).join('');
 
-  row.querySelectorAll('[data-hand-id]').forEach(el => {
-    el.addEventListener('click', () => {
-      SFX.click();
-      const uid = el.dataset.handId;
-      const card = state.hand.find(x => x.uid === uid);
-      if (!card) return;
-      if (card.kind === 'ability') {
-        state.selectedHandIds = state.selectedHandIds.includes(uid) ? [] : [uid];
-      } else {
-        state.selectedHandIds = state.selectedHandIds.filter(id => {
-          const cc = state.hand.find(x => x.uid === id);
-          return cc && cc.kind === 'ingredient';
-        });
-        if (state.selectedHandIds.includes(uid)) state.selectedHandIds = state.selectedHandIds.filter(id => id !== uid);
-        else state.selectedHandIds.push(uid);
-      }
-      if (state.selectedHandIds.includes(uid)) {
-        showCardDetail(card);
-      } else if (state.selectedHandIds.length > 0) {
-        const lastCard = state.hand.find(x => x.uid === state.selectedHandIds[state.selectedHandIds.length - 1]);
-        showCardDetail(lastCard);
-      } else {
-        state.detailStripHtml = '';
-      }
-      if (state.isScriptedTut && state.tutorialActive) {
-        if (state.coachIdx === 0 && uid === 'tut_t1') state.coachIdx = 1;
-        else if (state.coachIdx === 3 && uid === 'tut_t2') state.coachIdx = 4;
-        else if (state.coachIdx === 8 && uid === 'tut_p_tom2') state.coachIdx = 9;
-        else if (state.coachIdx === 10 && uid === 'tut_p_chk') state.coachIdx = 11;
-        else if (state.coachIdx === 11 && uid === 'tut_p_sc') state.coachIdx = 12;
-        else if (state.coachIdx === 14 && uid === 'tut_p_gin') state.coachIdx = 15;
-      }
-      render();
-    });
-  });
-
+  // Click / drag targeting unified in interactions.js (single-select only)
   // 还原重绘前的手牌横向滚动位置（竖屏）
   if (orientation === 'portrait') row.scrollLeft = prevScrollLeft;
 }

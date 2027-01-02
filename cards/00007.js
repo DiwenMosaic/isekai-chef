@@ -20,7 +20,7 @@ window.ChefGame.registerCard({
   "baseVal": 1,
   "cookBonus": 1,
   "copyCount": 3,
-  "effect": "与**石蒜科**或**姜科**食材烹饪的菜肴美味值+2。",
+  "effect": "无。",
   "flavorText": "王都农庄常见的健步走地禽，肉质紧实。",
   "code": "00007",
   "category": "ingredient"

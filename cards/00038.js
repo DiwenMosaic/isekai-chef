@@ -23,4 +23,9 @@ window.ChefGame.registerCard({
   "flavorText": "圣光亦能抚慰疲惫的胃与锅具。",
   "code": "00038",
   "category": "customer"
+,
+  effects: [
+    { timing: 'onAcquired', optional: false, apply: (ctx) => { ctx.gainStamina(ctx.seat, 1); } },
+    { timing: 'onRest', optional: false, apply: (ctx) => { if (!ctx.unfreezeCookware(ctx.seat)) ctx.gainStamina(ctx.seat, 1); } }
+  ]
 });

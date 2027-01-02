@@ -27,4 +27,15 @@ window.ChefGame.registerCard({
   "flavorText": "精灵族秘藏的古树结晶，一撮即可令佳肴升华。",
   "code": "00011",
   "category": "ingredient"
+,
+  effects: [
+    {
+      timing: 'onServed',
+      optional: false,
+      apply: (ctx) => {
+        ctx.pendingTraffic(3);
+        if (ctx.markDoubleGold) ctx.markDoubleGold();
+      }
+    }
+  ]
 });

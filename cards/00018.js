@@ -23,4 +23,6 @@ window.ChefGame.registerCard({
   "effect": "上菜后获得1精力。",
   "code": "00018",
   "category": "monster"
+,
+  effects: [{ timing: 'onServed', optional: false, apply: (ctx) => { ctx.gainStamina(ctx.seat, 1); } }]
 });

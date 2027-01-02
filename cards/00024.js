@@ -23,4 +23,6 @@ window.ChefGame.registerCard({
   "effect": "直接作为食材上菜时，不占饱腹度。",
   "code": "00024",
   "category": "monster"
+,
+  effects: [{ timing: 'onCalcRawServe', optional: false, apply: (ctx) => { ctx.setFreeSatiety(); } }]
 });

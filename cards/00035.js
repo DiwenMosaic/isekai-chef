@@ -23,4 +23,12 @@ window.ChefGame.registerCard({
   "flavorText": "翡翠林地的骄傲，箭矢比餐叉还准。",
   "code": "00035",
   "category": "customer"
+,
+  effects: [
+    {
+      timing: 'onRest',
+      optional: false,
+      apply: (ctx) => { if (!ctx.dealHuntDamage(ctx.seat, 1)) ctx.gainStamina(ctx.seat, 1); }
+    }
+  ]
 });

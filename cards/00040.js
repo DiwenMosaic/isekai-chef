@@ -22,4 +22,6 @@ window.ChefGame.registerCard({
   "flavorText": "曾单手斩下岩龙首级的传奇豪杰。",
   "code": "00040",
   "category": "customer"
+,
+  effects: [{ timing: 'onRest', optional: false, apply: (ctx) => { ctx.gainStamina(ctx.seat, 2); } }]
 });

@@ -25,4 +25,12 @@ window.ChefGame.registerCard({
   "flavorText": "雪山果园结出的脆果，咬下时带着清甜冰霜。",
   "code": "00006",
   "category": "ingredient"
+,
+  effects: [
+    {
+      timing: 'onServed',
+      optional: false,
+      apply: (ctx) => { ctx.gainStamina(ctx.seat, 1); }
+    }
+  ]
 });

@@ -15,4 +15,12 @@ window.ChefGame.registerCard({
   "effect": "获得2精力。",
   "code": "00013",
   "category": "ability"
+,
+  effects: [
+    {
+      timing: 'onPlay',
+      optional: false,
+      apply: (ctx) => { ctx.gainStamina(ctx.seat, 2); }
+    }
+  ]
 });

@@ -15,4 +15,12 @@ window.ChefGame.registerCard({
   "effect": "展示牌组顶5张牌，选择1张**植物**食材加入手牌。",
   "code": "00015",
   "category": "ability"
+,
+  effects: [
+    {
+      timing: 'onPlay',
+      optional: false,
+      apply: async (ctx) => { await ctx.searchDeckTopPick(ctx.seat, 5, c => c.kind === 'ingredient' && (c.tags || []).includes('植物'), '林地采摘 · 选 1 张植物入手', 1); }
+    }
+  ]
 });

@@ -23,4 +23,6 @@ window.ChefGame.registerCard({
   "effect": "上菜后客流量+1。",
   "code": "00020",
   "category": "monster"
+,
+  effects: [{ timing: 'onServed', optional: false, apply: (ctx) => { ctx.pendingTraffic(1); } }]
 });

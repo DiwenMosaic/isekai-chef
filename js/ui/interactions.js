@@ -1,8 +1,13 @@
 /**
- * 炉石传说风格交互引擎：
+ * 炉石传说风格统一交互引擎：
  * 1. 悬停 / 触屏长按 显示完整放大卡牌情报，移开 / 松手立即消失
- * 2. 拖拽出牌与贝塞尔发光瞄准箭头（拖食材上菜/入锅/弃牌、拖能力卡施放、拖菜肴上菜、拖顾客预约）
- * 3. 飘字特效（客流、精力、美味、中毒等）
+ * 2. 点击选中 = 拖拽瞄准（取消多选与底部繁琐操作按钮）：
+ *    - 食材卡 → 点击或拖至顾客生吃上菜 / 厨具入锅 / 弃牌槽 +2⚡
+ *    - 能力卡 → 点击施法横幅或向上拖出施放
+ *    - 已出锅菜肴（发光厨具）→ 点击或拖至顾客直接上菜
+ *    - 大厅顾客 → 点击或拖至预约席花费 1⚡ 预约
+ * 3. 保留竖屏手牌左右横滑翻看 + 纵向拖拽出牌的双轴隔离
+ * 4. 飘字特效
  */
 
 (function () {
@@ -11,7 +16,8 @@
 
   let pressTimer = null;
   let activePreviewEl = null;
-  let dragState = null; // { type, uid, cwId, startX, startY, curX, curY, pointerId, sourceEl, active, validTargets }
+  let dragState = null;   // 按住拖拽中的临时状态
+  let targetLock = null;  // 点击选中后保持的瞄准状态（等同于拖动）
   let lastDragEndAt = 0;
   let lastLongPressAt = 0;
   let longPressFired = false;
@@ -66,7 +72,7 @@
           <div class="hs-big-title">${c.name}</div>
           <div class="hs-big-meta"><span class="hs-big-pill">能力卡</span><span class="hs-big-pill">消耗 ${c.cost || 0} 精力</span></div>
           <div class="hs-big-body">${fmtText(c.effect || '无。')}${c.flavorText ? `<div class="hs-big-flavor">${c.flavorText}</div>` : ''}</div>
-          <div class="hs-big-hint">向上拖拽施放 · 单击选中</div>
+          <div class="hs-big-hint">点击或向上拖拽施放</div>
         </div>
       `;
     }
@@ -86,7 +92,7 @@
           <span class="hs-big-stat-chip amber">基础 ${c.baseVal ?? 0}</span>
           <span class="hs-big-stat-chip emerald">烹饪 +${c.cookBonus ?? 0}</span>
         </div>
-        <div class="hs-big-hint">拖至顾客生吃 · 拖入锅中烹饪 · 拖至弃牌+2⚡</div>
+        <div class="hs-big-hint">点击或拖拽至顾客 / 厨具 / 弃牌槽</div>
       </div>
     `;
   }
@@ -119,7 +125,7 @@
           <span class="hs-big-stat-chip amber">${isOwned ? `💰${c.gold ?? 0}` : `需美味 ${rem}/${c.req}`}</span>
           <span class="hs-big-stat-chip emerald">客流 +${eff}</span>
         </div>
-        ${zone === 'hall' ? `<div class="hs-big-hint">可拖至预约席(1⚡) · 接纳食材/菜肴</div>` : ''}
+        ${zone === 'hall' ? `<div class="hs-big-hint">点击或拖至预约席花 1⚡ 保留</div>` : ''}
       </div>
     `;
   }
@@ -127,14 +133,16 @@
   function buildCookwarePreviewHtml(cw, isEnemy) {
     if (!cw) return '';
     const preview = cw.staged.length ? evaluateCookGroup(cw.staged, cw) : null;
-    const status = cw.frozen > 0 ? `❄️ 冻结 ${cw.frozen} 回合` : cw.dish ? '✨ 已出锅待上菜' : cw.rested ? '休息中' : `空位 ${cw.cap - cw.staged.length}/${cw.cap}`;
+    const status = cw.frozen > 0 ? `❄️ 冻结 ${cw.frozen} 回合` : cw.dish ? '✨ 已出锅' : cw.rested ? '休息中' : `空位 ${cw.cap - cw.staged.length}/${cw.cap}`;
     let inner = '';
     if (cw.dish) {
-      inner = `<div><strong style="color:#065f46">${cw.dish.name}</strong>（美味 <strong>${cw.dish.total}</strong>${cw.dish.isPoison ? ' ⚠️毒' : ''}）</div>
+      inner = `<div><strong style="color:#065f46">${cw.dish.name}</strong> · 美味 <strong>${cw.dish.total}</strong>${cw.dish.isPoison ? ' ⚠️毒' : ''}</div>
         <div style="font-size:10px;margin-top:3px;">${cw.dish.ingredients.map(i => `${i.icon}${i.name}`).join(' + ')}</div>`;
     } else if (cw.staged.length) {
+      const m = !isEnemy ? getMatchingRecipes(cw.staged, state.recipeDeck) : [];
       inner = `<div>锅内：${cw.staged.map(i => `${i.icon}${i.name}`).join(' + ')}</div>
-        <div style="font-size:10px;margin-top:3px;">预计：${preview.name}（美味 <strong>${preview.total}</strong>${preview.isPoison ? ' ⚠️毒' : ''}）</div>`;
+        <div style="font-size:10px;margin-top:3px;">普通烹饪美味：<strong>${preview.total}</strong>${preview.isPoison ? ' ⚠️毒' : ''}</div>
+        ${m.length ? `<div style="font-size:10px;margin-top:3px;color:#9a3412;font-weight:900;">✨ 可融合：${m.map(x => `《${x.name}》`).join(' / ')}</div>` : ''}`;
     } else {
       inner = `<div>${cw.skillDesc}</div>`;
     }
@@ -146,7 +154,7 @@
         <div class="hs-big-title">${isEnemy ? '敌方 · ' : ''}${cw.name}</div>
         <div class="hs-big-meta"><span class="hs-big-pill">${status}</span><span class="hs-big-pill">容量 ${cw.cap}</span></div>
         <div class="hs-big-body">${inner}</div>
-        ${!isEnemy ? `<div class="hs-big-hint">${cw.dish ? '拖至顾客上菜 · 点击打开详情' : '拖入食材 · 点击烹饪/发动技能'}</div>` : ''}
+        ${!isEnemy ? `<div class="hs-big-hint">${cw.dish ? '点击或拖至顾客上菜' : '点击烹饪或发动技能'}</div>` : ''}
       </div>
     `;
   }
@@ -162,7 +170,7 @@
         <div class="hs-big-title">${e.name} · ${e.title}</div>
         <div class="hs-big-meta"><span class="hs-big-pill">${e.persona}</span><span class="hs-big-pill">${e.difficulty}</span></div>
         <div class="hs-big-body">
-          <div><strong>专属技能【${e.skill.name}】</strong>（${e.skill.cost}⚡）</div>
+          <div><strong>专属技能【${e.skill.name}】</strong> · ${e.skill.cost}⚡</div>
           <div style="margin-top:2px;">${fmtText(e.skill.desc)}</div>
           ${e.flavorText ? `<div class="hs-big-flavor">${e.flavorText}</div>` : ''}
         </div>
@@ -177,39 +185,23 @@
         <div class="hs-big-corner left rose" style="background:linear-gradient(180deg,#e11d48,#881337)">攻${m.atk}</div>
         <div class="hs-big-corner right" style="background:linear-gradient(180deg,#b45309,#78350f)">血${m.hp}</div>
         <div class="hs-big-art"><span>${m.icon}</span></div>
-        <div class="hs-big-title">${m.name}（Lv.${m.level}）</div>
+        <div class="hs-big-title">${m.name} Lv.${m.level}</div>
         <div class="hs-big-meta"><span class="hs-big-pill">${m.flavor}</span>${(m.tags || []).map(t => `<span class="hs-big-pill">${t}</span>`).join('')}</div>
-        <div class="hs-big-body"><div><strong>战利品（0⚡）：</strong>美味 ${m.baseVal}+${m.cookBonus}</div><div style="margin-top:3px;">${fmtText(m.effect || '无。')}</div></div>
+        <div class="hs-big-body"><div><strong>战利品 0⚡：</strong>美味 ${m.baseVal}+${m.cookBonus}</div><div style="margin-top:3px;">${fmtText(m.effect || '无。')}</div></div>
       </div>
     `;
   }
 
   function resolvePreviewForElement(el) {
     if (!el) return null;
-    if (el.dataset.handId) {
-      return buildHandPreviewHtml(state.hand.find(x => x.uid === el.dataset.handId));
-    }
-    if (el.dataset.hallId) {
-      return buildCustomerPreviewHtml(state.hall.find(x => x.uid === el.dataset.hallId), 'hall');
-    }
-    if (el.dataset.resId) {
-      return buildCustomerPreviewHtml(state.reservedCustomers.find(x => x.uid === el.dataset.resId), 'reserved');
-    }
-    if (el.dataset.restCus) {
-      return buildCustomerPreviewHtml(state.ownedCustomers.find(x => x.uid === el.dataset.restCus), 'owned');
-    }
-    if (el.dataset.cwId) {
-      return buildCookwarePreviewHtml(state.cookware.find(x => x.id === el.dataset.cwId), false);
-    }
-    if (el.dataset.ecwId) {
-      return buildCookwarePreviewHtml(state.enemyCookware.find(x => x.id === el.dataset.ecwId), true);
-    }
-    if (el.id === 'btn-enemy-info') {
-      return buildEnemyPreviewHtml();
-    }
-    if (el.dataset.selectMon) {
-      return buildMonsterPreviewHtml(state.huntChoices.find(x => x.uid === el.dataset.selectMon));
-    }
+    if (el.dataset.handId) return buildHandPreviewHtml(state.hand.find(x => x.uid === el.dataset.handId));
+    if (el.dataset.hallId) return buildCustomerPreviewHtml(state.hall.find(x => x.uid === el.dataset.hallId), 'hall');
+    if (el.dataset.resId) return buildCustomerPreviewHtml(state.reservedCustomers.find(x => x.uid === el.dataset.resId), 'reserved');
+    if (el.dataset.restCus) return buildCustomerPreviewHtml(state.ownedCustomers.find(x => x.uid === el.dataset.restCus), 'owned');
+    if (el.dataset.cwId) return buildCookwarePreviewHtml(state.cookware.find(x => x.id === el.dataset.cwId), false);
+    if (el.dataset.ecwId) return buildCookwarePreviewHtml(state.enemyCookware.find(x => x.id === el.dataset.ecwId), true);
+    if (el.id === 'btn-enemy-info') return buildEnemyPreviewHtml();
+    if (el.dataset.selectMon) return buildMonsterPreviewHtml(state.huntChoices.find(x => x.uid === el.dataset.selectMon));
     return null;
   }
 
@@ -221,7 +213,7 @@
   };
 
   function showCardPreview(el) {
-    if (state.screen !== 'game' || (dragState && dragState.active)) return;
+    if (state.screen !== 'game' || (dragState && dragState.active) || targetLock) return;
     if (!document.getElementById('modal-overlay').classList.contains('hidden')) return;
     if (document.getElementById('vn-overlay').classList.contains('show')) return;
     const html = resolvePreviewForElement(el);
@@ -231,7 +223,6 @@
     p.classList.add('show');
     activePreviewEl = el;
 
-    // Position smartly inside stage bounds
     const rect = toStageRect(el);
     const pw = 214;
     const ph = p.offsetHeight || 270;
@@ -242,15 +233,12 @@
       left = Math.max(8, Math.min(STAGE_W - pw - 8, rect.left + rect.width / 2 - pw / 2));
       top = rect.top > ph + 16 ? rect.top - ph - 10 : rect.bottom + 10;
     } else if (el.dataset.handId) {
-      // Hand cards: show cleanly centered above the card
       left = rect.left + rect.width / 2 - pw / 2;
       top = rect.top - ph - 22;
     } else if (rect.left + rect.width + pw + 20 <= STAGE_W) {
-      // Show to the right of the tile
       left = rect.left + rect.width + 12;
       top = rect.top + rect.height / 2 - ph / 2;
     } else {
-      // Show to the left of the tile
       left = rect.left - pw - 12;
       top = rect.top + rect.height / 2 - ph / 2;
     }
@@ -260,7 +248,7 @@
     p.style.top = `${top}px`;
   }
 
-  // ==================== DIRECT ACTIONS FOR DRAG-AND-DROP ====================
+  // ==================== DIRECT ACTIONS ====================
   function directStageIngredient(cardUid, cwId) {
     const card = state.hand.find(c => c.uid === cardUid && c.kind === 'ingredient');
     const cw = state.cookware.find(x => x.id === cwId);
@@ -340,17 +328,17 @@
   function directReserveCustomer(hallUid) {
     const target = state.hall.find(c => c.uid === hallUid);
     if (!target) return false;
-    if (state.reservedCustomers.length >= 3) { showToast('预约席已满（3/3）！', 'rose'); return false; }
+    if (state.reservedCustomers.length >= 3) { showToast('预约席已满！', 'rose'); return false; }
     if (state.stamina < 1) { showToast('精力不足！预约需 1⚡', 'rose'); return false; }
     const tab = document.getElementById('tab-reserved');
     state.selectedCustomerZone = 'hall';
     state.selectedCustomerId = hallUid;
     reserveSelected();
-    if (tab) spawnFloatText(tab, `📌 已预约`, 'amber');
+    if (tab) spawnFloatText(tab, '📌 已预约', 'amber');
     return true;
   }
 
-  // ==================== DRAG TARGET HIGHLIGHTING & ARROW RENDER ====================
+  // ==================== TARGETING HIGHLIGHTS & ARROW ====================
   function clearDropHighlights() {
     document.querySelectorAll('.drop-valid, .drop-valid-gold, .drop-valid-amber, .drop-hover').forEach(el => {
       el.classList.remove('drop-valid', 'drop-valid-gold', 'drop-valid-amber', 'drop-hover');
@@ -359,18 +347,24 @@
     if (cz) cz.classList.remove('show', 'hot');
   }
 
+  function findSourceEl(t) {
+    if (!t) return null;
+    if (t.type === 'ingredient' || t.type === 'ability') return document.querySelector(`[data-hand-id="${t.uid}"]`);
+    if (t.type === 'dish') return document.querySelector(`[data-cw-id="${t.cwId}"]`);
+    if (t.type === 'customer') return document.querySelector(`[data-hall-id="${t.uid}"]`);
+    return null;
+  }
+
   function markValidTargets(d) {
     clearDropHighlights();
     const valid = [];
     if (d.type === 'ingredient') {
-      // Valid cookware
       state.cookware.forEach(cw => {
         if (!cw.rested && cw.frozen === 0 && !cw.dish && cw.staged.length < cw.cap) {
           const el = document.querySelector(`[data-cw-id="${cw.id}"]`);
           if (el) { el.classList.add('drop-valid-gold'); valid.push({ el, kind: 'cookware', cwId: cw.id }); }
         }
       });
-      // Valid customers (hall + reserved)
       const card = state.hand.find(c => c.uid === d.uid);
       const addSat = card && !card.freeRawSatiety ? 1 : 0;
       document.querySelectorAll('[data-hall-id], [data-res-id]').forEach(el => {
@@ -382,7 +376,6 @@
           valid.push({ el, kind: 'customer', uid, zone });
         }
       });
-      // Discard well
       const disc = document.getElementById('hs-discard-drop');
       if (disc) { disc.classList.add('drop-valid-amber'); valid.push({ el: disc, kind: 'discard' }); }
     } else if (d.type === 'dish') {
@@ -397,7 +390,10 @@
       });
     } else if (d.type === 'ability') {
       const cz = getCastZone();
-      if (cz) cz.classList.add('show');
+      if (cz) {
+        cz.classList.add('show');
+        valid.push({ el: cz, kind: 'cast' });
+      }
     } else if (d.type === 'customer') {
       const resTab = document.getElementById('tab-reserved');
       if (resTab && state.reservedCustomers.length < 3 && state.stamina >= 1) {
@@ -421,7 +417,7 @@
     return null;
   }
 
-  function updateArrow(d, tone = 'gold') {
+  function updateArrow(originX, originY, curX, curY, tone = 'gold') {
     const svg = getSvg();
     const line = document.getElementById('hs-arrow-line');
     const shadow = document.getElementById('hs-arrow-shadow');
@@ -431,15 +427,13 @@
     if (tone !== 'gold') svg.classList.add(`tone-${tone}`);
     svg.classList.add('active');
 
-    const x1 = d.originX, y1 = d.originY;
-    const x2 = d.curX, y2 = d.curY;
-    const mx = (x1 + x2) / 2;
-    const lift = Math.min(95, Math.hypot(x2 - x1, y2 - y1) * 0.25);
-    const cy = Math.min(y1, y2) - lift;
-    const path = `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${mx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+    const mx = (originX + curX) / 2;
+    const lift = Math.min(95, Math.hypot(curX - originX, curY - originY) * 0.25);
+    const cy = Math.min(originY, curY) - lift;
+    const path = `M ${originX.toFixed(1)} ${originY.toFixed(1)} Q ${mx.toFixed(1)} ${cy.toFixed(1)} ${curX.toFixed(1)} ${curY.toFixed(1)}`;
     line.setAttribute('d', path);
     shadow.setAttribute('d', path);
-    reticle.setAttribute('transform', `translate(${x2.toFixed(1)}, ${y2.toFixed(1)})`);
+    reticle.setAttribute('transform', `translate(${curX.toFixed(1)}, ${curY.toFixed(1)})`);
   }
 
   function hideArrow() {
@@ -448,11 +442,115 @@
     clearDropHighlights();
   }
 
-  // ==================== GLOBAL POINTER DELEGATION ====================
+  window.clearTargeting = function () {
+    targetLock = null;
+    state.selectedHandIds = [];
+    state.selectedCustomerId = null;
+    state.selectedCustomerZone = null;
+    state.detailStripHtml = '';
+    hideArrow();
+    if (state.screen === 'game') render();
+  };
+
+  window.syncTargetingUI = function () {
+    if (!targetLock) return;
+    const el = findSourceEl(targetLock);
+    if (!el) {
+      targetLock = null;
+      hideArrow();
+      return;
+    }
+    const o = centerOfEl(el);
+    targetLock.sourceEl = el;
+    targetLock.originX = o.x;
+    targetLock.originY = o.y;
+    markValidTargets(targetLock);
+  };
+
+  function advanceTutOnSelect(d) {
+    if (!state.isScriptedTut || !state.tutorialActive) return;
+    if ((d.type === 'ingredient' || d.type === 'ability')) {
+      if (state.coachIdx === 0 && d.uid === 'tut_t1') state.coachIdx = 1;
+      else if (state.coachIdx === 2 && d.uid === 'tut_t2') state.coachIdx = 3;
+      else if (state.coachIdx === 6 && d.uid === 'tut_p_tom2') state.coachIdx = 7;
+      else if (state.coachIdx === 8 && d.uid === 'tut_p_chk') state.coachIdx = 9;
+      else if (state.coachIdx === 10 && d.uid === 'tut_p_sc') state.coachIdx = 11;
+      else if (state.coachIdx === 13 && d.uid === 'tut_p_gin') state.coachIdx = 14;
+    } else if (d.type === 'customer' && state.coachIdx === 15 && d.uid === 'tut_c_lady') {
+      state.coachIdx = 16;
+    } else if (d.type === 'dish' && state.coachIdx === 18 && d.cwId === 'wok') {
+      state.coachIdx = 19;
+    }
+  }
+
+  window.enterTargetingForCard = function (uid) {
+    const card = state.hand.find(c => c.uid === uid);
+    const el = document.querySelector(`[data-hand-id="${uid}"]`);
+    if (!card || !el) return;
+    const o = centerOfEl(el);
+    hideCardPreview();
+    state.selectedHandIds = [uid];
+    state.selectedCustomerId = null;
+    state.selectedCustomerZone = null;
+    targetLock = {
+      type: card.kind === 'ability' ? 'ability' : 'ingredient',
+      uid,
+      sourceEl: el,
+      originX: o.x,
+      originY: o.y,
+      validTargets: []
+    };
+    advanceTutOnSelect(targetLock);
+    SFX.click();
+    render();
+  };
+
+  function enterTargeting(d) {
+    hideCardPreview();
+    if (d.type === 'ingredient' || d.type === 'ability') {
+      state.selectedHandIds = [d.uid];
+      state.selectedCustomerId = null;
+      state.selectedCustomerZone = null;
+    } else if (d.type === 'customer') {
+      state.selectedHandIds = [];
+      state.selectedCustomerId = d.uid;
+      state.selectedCustomerZone = 'hall';
+    } else if (d.type === 'dish') {
+      state.selectedHandIds = [];
+      state.selectedCustomerId = null;
+      state.selectedCustomerZone = null;
+    }
+    const o = centerOfEl(d.sourceEl);
+    targetLock = { ...d, originX: o.x, originY: o.y, validTargets: [] };
+    advanceTutOnSelect(targetLock);
+    SFX.click();
+    render();
+  }
+
+  function executeAction(d, hit, stagePos) {
+    let didAct = false;
+    if (d.type === 'ingredient') {
+      if (hit && hit.kind === 'customer') didAct = directServeRawIngredient(d.uid, hit.uid, hit.zone);
+      else if (hit && hit.kind === 'cookware') didAct = directStageIngredient(d.uid, hit.cwId);
+      else if (hit && hit.kind === 'discard') didAct = directDiscardIngredient(d.uid);
+    } else if (d.type === 'dish') {
+      if (hit && hit.kind === 'customer') didAct = directServeCookedDish(d.cwId, hit.uid, hit.zone);
+    } else if (d.type === 'customer') {
+      if (hit && hit.kind === 'reserve') didAct = directReserveCustomer(d.uid);
+    } else if (d.type === 'ability') {
+      const handTray = document.getElementById('hand-row');
+      const handTop = handTray ? toStageRect(handTray).top : STAGE_H - 150;
+      if ((hit && hit.kind === 'cast') || (stagePos && stagePos.y < handTop - 16)) {
+        didAct = directPlayAbility(d.uid);
+      }
+    }
+    return didAct;
+  }
+
+  // ==================== GLOBAL POINTER & CLICK DELEGATION ====================
   function onPointerOver(e) {
     if (e.pointerType !== 'mouse') return;
-    // 正在按住拖拽 / 横滑滚动手牌时不弹预览
-    if (dragState) return;
+    if (dragState || targetLock) return;
     const target = e.target.closest('[data-hand-id], [data-hall-id], [data-res-id], [data-rest-cus], [data-cw-id], [data-ecw-id], #btn-enemy-info, [data-select-mon]');
     if (!target) return;
     if (activePreviewEl === target) return;
@@ -472,9 +570,8 @@
     if (state.screen !== 'game') return;
 
     const previewTarget = e.target.closest('[data-hand-id], [data-hall-id], [data-res-id], [data-rest-cus], [data-cw-id], [data-ecw-id], #btn-enemy-info, [data-select-mon]');
-    // Touch/pen long-press preview
     longPressFired = false;
-    if (previewTarget && e.pointerType !== 'mouse') {
+    if (previewTarget && e.pointerType !== 'mouse' && !targetLock) {
       if (pressTimer) clearTimeout(pressTimer);
       pressTimer = setTimeout(() => {
         if (!dragState || !dragState.active) {
@@ -484,10 +581,10 @@
       }, LONG_PRESS_MS);
     }
 
-    // Check if element is draggable for gameplay
     if (state.isEnemyActing || state.gameOver) return;
     if (!document.getElementById('modal-overlay').classList.contains('hidden')) return;
     if (document.getElementById('vn-overlay').classList.contains('show')) return;
+    if (targetLock) return; // 点击瞄准模式下由 click 负责落点或取消
 
     let d = null;
     const handEl = e.target.closest('[data-hand-id]');
@@ -496,14 +593,10 @@
 
     if (handEl) {
       const card = state.hand.find(x => x.uid === handEl.dataset.handId);
-      if (card) {
-        d = { type: card.kind === 'ability' ? 'ability' : 'ingredient', uid: card.uid, sourceEl: handEl };
-      }
+      if (card) d = { type: card.kind === 'ability' ? 'ability' : 'ingredient', uid: card.uid, sourceEl: handEl };
     } else if (cwEl) {
       const cw = state.cookware.find(x => x.id === cwEl.dataset.cwId);
-      if (cw && cw.dish) {
-        d = { type: 'dish', cwId: cw.id, sourceEl: cwEl };
-      }
+      if (cw && cw.dish) d = { type: 'dish', cwId: cw.id, sourceEl: cwEl };
     } else if (hallEl) {
       d = { type: 'customer', uid: hallEl.dataset.hallId, sourceEl: hallEl };
     }
@@ -525,19 +618,34 @@
   }
 
   function onPointerMove(e) {
+    // 点击瞄准模式：鼠标移动时动态跟踪绘制贝塞尔箭头
+    if (targetLock && !dragState && e.pointerType === 'mouse') {
+      const p = clientToStage(e.clientX, e.clientY);
+      document.querySelectorAll('.drop-hover').forEach(el => el.classList.remove('drop-hover'));
+      const hit = findDropHit(e.clientX, e.clientY, targetLock);
+      let tone = targetLock.type === 'ability' ? 'arcane' : (targetLock.type === 'dish' ? 'emerald' : 'gold');
+      if (hit) {
+        hit.el.classList.add('drop-hover');
+        if (hit.kind === 'customer') tone = 'emerald';
+        else if (hit.kind === 'cookware' || hit.kind === 'reserve') tone = 'gold';
+        else if (hit.kind === 'discard') tone = 'crimson';
+        else if (hit.kind === 'cast') tone = 'gold';
+      }
+      updateArrow(targetLock.originX, targetLock.originY, p.x, p.y, tone);
+      return;
+    }
+
     if (!dragState || e.pointerId !== dragState.pointerId) return;
     const dx = e.clientX - dragState.startClientX;
     const dy = e.clientY - dragState.startClientY;
     const dist = Math.hypot(dx, dy);
     if (!dragState.active) {
-      // 手指一旦移动就取消长按预览，避免滑动看牌时误弹卡牌预览
       if (pressTimer && dist > 6) { clearTimeout(pressTimer); pressTimer = null; }
       if (dist < DRAG_THRESHOLD_PX) return;
-      // 竖屏手牌（触屏/鼠标/笔统一）：横向主导 = 左右滑动看手牌，纵向主导 = 拖拽出牌
+      // 竖屏手牌：横向主导 = 滑牌滚动，纵向主导 = 拖拽出牌
       const fromHand = dragState.type === 'ingredient' || dragState.type === 'ability';
       if (fromHand && orientation === 'portrait') {
         if (dragState.axisLocked === 'scroll') {
-          // 触屏由浏览器原生滚动接管；鼠标/触控笔没有原生横滑，这里手动滚动托盘
           if (e.pointerType !== 'touch') {
             const tray = document.getElementById('hand-row');
             if (tray) tray.scrollLeft = dragState.scrollStartLeft - dx;
@@ -551,7 +659,6 @@
           return;
         }
       }
-      // Enter drag mode! Cancel any preview immediately
       hideCardPreview();
       dragState.active = true;
       dragState.sourceEl.classList.add('is-dragging');
@@ -575,18 +682,13 @@
       const handTray = document.getElementById('hand-row');
       const handTop = handTray ? toStageRect(handTray).top : STAGE_H - 150;
       const cz = getCastZone();
-      if (p.y < handTop - 16) {
-        if (cz) cz.classList.add('hot');
-        tone = 'gold';
-      } else {
-        if (cz) cz.classList.remove('hot');
-      }
+      if (p.y < handTop - 16) { if (cz) cz.classList.add('hot'); tone = 'gold'; }
+      else { if (cz) cz.classList.remove('hot'); }
     }
-    updateArrow(dragState, tone);
+    updateArrow(dragState.originX, dragState.originY, dragState.curX, dragState.curY, tone);
   }
 
   function onPointerUp(e) {
-    // Always immediately hide preview on touch release!
     if (e.pointerType !== 'mouse') {
       if (longPressFired && (!dragState || !dragState.active)) lastLongPressAt = Date.now();
       longPressFired = false;
@@ -598,7 +700,6 @@
     dragState = null;
 
     if (!d.active) {
-      // 横滑看牌的手势结束后抑制一次误触 click（避免松手瞬间选中卡牌）
       if (d.axisLocked === 'scroll') lastDragEndAt = Date.now();
       return;
     }
@@ -607,20 +708,7 @@
     const hit = findDropHit(e.clientX, e.clientY, d);
     const p = clientToStage(e.clientX, e.clientY);
     hideArrow();
-
-    if (d.type === 'ingredient') {
-      if (hit && hit.kind === 'customer') directServeRawIngredient(d.uid, hit.uid, hit.zone);
-      else if (hit && hit.kind === 'cookware') directStageIngredient(d.uid, hit.cwId);
-      else if (hit && hit.kind === 'discard') directDiscardIngredient(d.uid);
-    } else if (d.type === 'dish') {
-      if (hit && hit.kind === 'customer') directServeCookedDish(d.cwId, hit.uid, hit.zone);
-    } else if (d.type === 'customer') {
-      if (hit && hit.kind === 'reserve') directReserveCustomer(d.uid);
-    } else if (d.type === 'ability') {
-      const handTray = document.getElementById('hand-row');
-      const handTop = handTray ? toStageRect(handTray).top : STAGE_H - 150;
-      if (p.y < handTop - 16) directPlayAbility(d.uid);
-    }
+    executeAction(d, hit, p);
   }
 
   function onPointerCancel(e) {
@@ -631,11 +719,85 @@
     hideArrow();
   }
 
-  // Suppress synthetic click immediately following a completed drag or touch long-press
-  function onClickCapture(e) {
+  // 统一 click 处理器：点击选中 = 进入瞄准模式；再点合法目标 = 执行；点自身/空白 = 取消
+  function onStageClick(e) {
     if (Date.now() - lastDragEndAt < 180 || Date.now() - lastLongPressAt < 220) {
       e.stopPropagation();
       e.preventDefault();
+      return;
+    }
+    if (state.screen !== 'game' || state.isEnemyActing || state.gameOver) return;
+    if (!document.getElementById('modal-overlay').classList.contains('hidden')) return;
+    if (document.getElementById('vn-overlay').classList.contains('show')) return;
+
+    const handEl = e.target.closest('[data-hand-id]');
+    const cwEl = e.target.closest('[data-cw-id]');
+    const hallEl = e.target.closest('[data-hall-id]');
+
+    // 若正处于“点击瞄准模式”
+    if (targetLock) {
+      const hit = findDropHit(e.clientX, e.clientY, targetLock);
+      const isSameSource =
+        (targetLock.type === 'ingredient' || targetLock.type === 'ability') && handEl && handEl.dataset.handId === targetLock.uid ||
+        targetLock.type === 'dish' && cwEl && cwEl.dataset.cwId === targetLock.cwId ||
+        targetLock.type === 'customer' && hallEl && hallEl.dataset.hallId === targetLock.uid;
+
+      if (hit && !isSameSource) {
+        e.stopPropagation();
+        e.preventDefault();
+        const active = targetLock;
+        targetLock = null;
+        hideArrow();
+        const ok = executeAction(active, hit, clientToStage(e.clientX, e.clientY));
+        if (!ok) {
+          state.selectedHandIds = [];
+          state.selectedCustomerId = null;
+          state.selectedCustomerZone = null;
+          render();
+        }
+        return;
+      }
+      if (isSameSource) {
+        e.stopPropagation();
+        window.clearTargeting();
+        return;
+      }
+      // 切换选择另一张手牌
+      if (handEl) {
+        e.stopPropagation();
+        const card = state.hand.find(x => x.uid === handEl.dataset.handId);
+        if (card) enterTargeting({ type: card.kind === 'ability' ? 'ability' : 'ingredient', uid: card.uid, sourceEl: handEl });
+        return;
+      }
+      // 点了其他空白或非目标区域 → 取消瞄准
+      window.clearTargeting();
+      return;
+    }
+
+    // 未处于瞄准模式：单击手牌 / 已出锅厨具 / 大厅顾客进入瞄准模式
+    if (handEl) {
+      const card = state.hand.find(x => x.uid === handEl.dataset.handId);
+      if (card) enterTargeting({ type: card.kind === 'ability' ? 'ability' : 'ingredient', uid: card.uid, sourceEl: handEl });
+      return;
+    }
+    if (cwEl) {
+      const cw = state.cookware.find(x => x.id === cwEl.dataset.cwId);
+      if (!cw) return;
+      if (cw.dish) {
+        // 已出锅菜肴：进入上菜瞄准模式
+        enterTargeting({ type: 'dish', cwId: cw.id, sourceEl: cwEl });
+      } else {
+        // 空锅/暂存锅：打开厨具弹窗烹饪或发动技能
+        SFX.click();
+        hideCardPreview();
+        openCookwareModal(cw, false);
+        requestAnimationFrame(updateCoach);
+      }
+      return;
+    }
+    if (hallEl) {
+      enterTargeting({ type: 'customer', uid: hallEl.dataset.hallId, sourceEl: hallEl });
+      return;
     }
   }
 
@@ -648,9 +810,11 @@
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerCancel);
-    stage.addEventListener('click', onClickCapture, true);
+    stage.addEventListener('click', onStageClick, true);
+    stage.addEventListener('contextmenu', (e) => {
+      if (targetLock) { e.preventDefault(); window.clearTargeting(); }
+    });
 
-    // 竖屏鼠标：滚轮在托盘上滚动即可横向翻阅全部手牌
     const handTray = document.getElementById('hand-row');
     if (handTray) {
       handTray.addEventListener('wheel', (e) => {
@@ -662,8 +826,5 @@
         e.preventDefault();
       }, { passive: false });
     }
-
-    const discDrop = document.getElementById('hs-discard-drop');
-    if (discDrop) discDrop.addEventListener('click', () => discardSelectedForStamina());
   });
 })();

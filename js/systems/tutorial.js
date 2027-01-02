@@ -120,14 +120,14 @@ function updateCoach() {
     mask.classList.remove('show');
     bubble.classList.remove('show');
     skipBtn.classList.remove('show');
-    // Highlight key button inside modal during steps 7 or 13
+    // Highlight key button inside modal during rest or recipe fusion step
     if (modalOpen) {
       if (state.isScriptedTut && state.tutorialActive) {
-        if (state.coachIdx === 7) {
+        if (state.coachIdx === 5) {
           const b = document.getElementById('oc-sta');
           if (b) b.classList.add('tut-spotlight-target');
-        } else if (state.coachIdx === 13) {
-          const b = document.getElementById('mcw-cook');
+        } else if (state.coachIdx === 12) {
+          const b = document.querySelector('[data-fuse-recipe="dish_moon_scallion_meat"]') || document.getElementById('mcw-recipe') || document.getElementById('mcw-cook');
           if (b) b.classList.add('tut-spotlight-target');
         }
       }
@@ -140,12 +140,15 @@ function updateCoach() {
   }
 
   const step = useHunt ? HUNT_COACH_STEPS[state.huntCoachIdx] : COACH_STEPS[state.coachIdx];
-  if (step && step.sel.includes('data-cw-id') && state.activeMidTab !== 'kitchen') {
+  if (step && (step.sel.includes('data-cw-id') || step.sel.includes('btn-recipe-deck')) && state.activeMidTab !== 'kitchen') {
     state.activeMidTab = 'kitchen';
     renderMidPanels();
+    // 重绘面板会替换 DOM 节点，必须重建点击瞄准的可落点引用
+    if (window.syncTargetingUI) window.syncTargetingUI();
   } else if (step && step.sel.includes('data-res-id') && state.activeMidTab !== 'reserved') {
     state.activeMidTab = 'reserved';
     renderMidPanels();
+    if (window.syncTargetingUI) window.syncTargetingUI();
   }
   if (!step) {
     mask.classList.remove('show');

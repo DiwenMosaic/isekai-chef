@@ -26,4 +26,17 @@ window.ChefGame.registerCard({
   "flavorText": "果肉宛如星屑般甘甜，是宴会常见的开胃圣品。",
   "code": "00005",
   "category": "ingredient"
+,
+  effects: [
+    {
+      timing: 'onCalcRawServe',
+      optional: false,
+      apply: (ctx) => { ctx.setFreeSatiety(); }
+    },
+    {
+      timing: 'onServed',
+      optional: false,
+      apply: (ctx) => { ctx.draw(ctx.seat, 1); }
+    }
+  ]
 });

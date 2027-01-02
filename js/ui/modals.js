@@ -2,12 +2,45 @@
  * 全部弹窗 UI（敌人介绍、魔物预览、已有顾客、厨具、规则、敌方顾客、弃牌堆、战报、选择器、结算）
  */
 // ==================== MODALS ====================
+let pendingConfirmResolve = null;
 const openModal = (html) => {
   if (window.hideCardPreview) window.hideCardPreview();
   document.getElementById('modal-content').innerHTML = html;
   document.getElementById('modal-overlay').classList.remove('hidden');
 };
-const closeModal = () => document.getElementById('modal-overlay').classList.add('hidden');
+const closeModal = () => {
+  document.getElementById('modal-overlay').classList.add('hidden');
+  // 右上角关闭确认框 / 点击遮罩时视为“不发动”，避免引擎等待的 Promise 永不结束
+  if (pendingConfirmResolve) {
+    const fn = pendingConfirmResolve;
+    pendingConfirmResolve = null;
+    fn(false);
+  }
+};
+
+/** 可选的卡牌效果询问：返回 Promise<boolean>，由引擎的 resolver.confirm 调用 */
+function openConfirmModal(title, desc) {
+  return new Promise(resolve => {
+    const finish = (val) => {
+      if (pendingConfirmResolve === finish) pendingConfirmResolve = null;
+      closeModal();
+      resolve(val);
+    };
+    pendingConfirmResolve = finish;
+    openModal(`
+      <div class="pr-8">
+        <h3 class="text-base font-bold text-amber-200">${title || '是否发动效果？'}</h3>
+        <div class="mt-2 p-3 rounded-xl bg-black/30 border border-amber-200/15 text-xs text-amber-100/90 leading-relaxed">${desc ? fmtText(desc) : ''}</div>
+        <div class="mt-4 flex gap-2 justify-end">
+          <button id="mc-confirm-no" class="btn-slate rounded-xl px-4 py-2 text-xs">不发动</button>
+          <button id="mc-confirm-yes" class="btn-gold rounded-xl px-4 py-2 text-xs">发动</button>
+        </div>
+      </div>
+    `);
+    document.getElementById('mc-confirm-yes').addEventListener('click', () => finish(true));
+    document.getElementById('mc-confirm-no').addEventListener('click', () => finish(false));
+  });
+}
 
 function openEnemyIntroModal(e) {
   openModal(`
@@ -39,31 +72,29 @@ function openMonsterPreviewModal(m) {
       <span class="text-xs px-2 py-0.5 rounded bg-rose-800 text-rose-100 font-bold">ATK ${m.atk} / HP ${m.hp}</span>
     </div>
     <div class="mt-3 p-3 rounded-xl bg-black/35 border border-rose-400/30 text-xs">
-      <div class="text-amber-300 font-bold mb-1">战利品食材面板（捕获后 0⚡ 使用）</div>
+      <div class="text-amber-300 font-bold mb-1">战利品食材面板</div>
       <div class="text-slate-100">风味：<strong>${m.flavor}</strong> · 关键词：${(m.tags || []).join(' / ')}</div>
       <div class="text-amber-200 font-extrabold mt-0.5">美味值：${m.baseVal} + ${m.cookBonus}</div>
       <div class="text-slate-200 mt-1">${fmtText(m.effect || '无。')}</div>
     </div>
     <div class="mt-2.5 text-[11px] text-rose-200/80">
-      确认开始狩猎后，每次消耗 <strong>${m.atk} 精力</strong>造成 1 点伤害；若中途放弃退出则会清空伤害并强制结束本回合。
+      每次消耗 <strong>${m.atk} 精力</strong>造成 1 点伤害；中途放弃将清空伤害并结束本回合。
     </div>
     <div class="mt-4 flex gap-2 justify-end">
-      <button id="mp-cancel" class="btn-slate rounded-xl px-4 py-2 text-xs">返回重选（不结束回合）</button>
+      <button id="mp-cancel" class="btn-slate rounded-xl px-4 py-2 text-xs">返回重选</button>
       <button id="mp-start" class="btn-crimson rounded-xl px-5 py-2 text-xs">⚔️ 开始狩猎</button>
     </div>
   `);
   document.getElementById('mp-cancel').addEventListener('click', () => { SFX.click(); closeModal(); });
   document.getElementById('mp-start').addEventListener('click', () => {
-    state.activeHuntMonster = m;
-    if (state.isHuntTut && state.huntCoachIdx === 3) { state.huntCoachIdx = 3; }
-    SFX.hit();
     closeModal();
-    render();
+    startHuntMonster(m.uid);
   });
 }
 
 function openOwnedCustomerModal(c) {
   const canAct = !c.rested && !state.gameOver;
+  const tutRestLock = state.isScriptedTut && state.tutorialActive && state.coachIdx === 5;
   openModal(`
     <div class="flex items-center justify-between pr-8">
       <h3 class="text-lg font-bold text-amber-200">${c.icon} ${c.name}</h3>
@@ -76,7 +107,7 @@ function openOwnedCustomerModal(c) {
     </div>
     <div class="mt-4 flex flex-col gap-2">
       ${c.restSkill ? `
-        <button id="oc-skill" class="btn-gold rounded-xl py-2 text-xs" ${canAct ? '' : 'disabled'}>
+        <button id="oc-skill" class="btn-gold rounded-xl py-2 text-xs" ${(canAct && !tutRestLock) ? '' : 'disabled'}>
           ✨ 发动：${c.restSkill.label}
         </button>
       ` : ''}
@@ -86,66 +117,33 @@ function openOwnedCustomerModal(c) {
     </div>
   `);
   const bSta = document.getElementById('oc-sta');
-  if (bSta) bSta.addEventListener('click', () => {
+  if (bSta) bSta.addEventListener('click', async () => {
     if (c.rested) return;
-    c.rested = true;
-    state.stamina += 1;
-    SFX.coin();
-    const m = `因为【${c.name}】的休息，获得1精力。`;
-    advanceCoach(7);
-    showToast(`⚡ ${m}`, 'amber'); addLog(m);
-    closeModal(); render();
+    closeModal();
+    await restOwnedCustomer(c.uid, false);
   });
   const bSk = document.getElementById('oc-skill');
-  if (bSk && c.restSkill) bSk.addEventListener('click', () => {
-    if (c.rested) return;
-    const sid = c.restSkill.id;
-    c.rested = true;
-    let msg = '';
-    if (sid === 'draw1') { drawFor('player', 1); msg = `因为【${c.name}】的效果，抽1张牌！`; }
-    else if (sid === 'drawPlant') {
-      const plants = state.deck.filter(x => x.kind === 'ingredient' && x.tags.includes('植物'));
-      if (plants.length) {
-        const p = plants[Math.floor(Math.random() * plants.length)];
-        state.deck = state.deck.filter(x => x.uid !== p.uid);
-        state.hand.push(p);
-        msg = `因为【${c.name}】的效果，将【${p.name}】加入手牌！`;
-      } else { drawFor('player', 1); msg = `因为【${c.name}】的效果（牌组无植物），抽1张牌！`; }
-    } else if (sid === 'huntDmg') {
-      if (state.activeHuntMonster) { damageMonster(1); msg = `因为【${c.name}】的效果，对猎物造成1点伤害！`; }
-      else { state.stamina += 1; msg = `当前无狩猎目标，改为获得1精力。`; }
-    } else if (sid === 'unfreeze') {
-      const fz = state.cookware.find(cw => cw.frozen > 0);
-      if (fz) { fz.frozen = 0; msg = `因为【${c.name}】的效果，解除【${fz.name}】的冻结！`; }
-      else { state.stamina += 1; msg = `无冻结厨具，改为获得1精力。`; }
-    } else if (sid === 'buffHall2') {
-      const pool = state.hall.filter(hc => !hc.isVagabond);
-      if (pool.length) {
-        const t = pool[Math.floor(Math.random() * pool.length)];
-        t.traffic += 2;
-        msg = `因为【${c.name}】的效果，【${t.name}】客流量+2！`;
-      } else { state.stamina += 1; msg = `大厅无目标，改为获得1精力。`; }
-    } else if (sid === 'gainSta2') { state.stamina += 2; msg = `因为【${c.name}】的效果，获得2精力！`; }
-    else if (sid === 'gold10') { state.gold += 10; msg = `因为【${c.name}】的效果，获得10资金！`; }
-    SFX.serve();
-    showToast(`✨ ${msg}`, 'emerald'); addLog(msg);
-    closeModal(); render();
+  if (bSk && c.restSkill) bSk.addEventListener('click', async () => {
+    if (c.rested || tutRestLock) return;
+    closeModal();
+    await restOwnedCustomer(c.uid, true);
   });
 }
 
 function openCookwareModal(cw, isEnemy = false) {
   const preview = cw.staged.length ? evaluateCookGroup(cw.staged, cw) : null;
-  const selIngs = getSelectedHand().filter(c => c.kind === 'ingredient');
-  const targetCus = getSelectedCustomer();
+  const matchingRecipes = !isEnemy && !cw.dish && cw.staged.length ? getMatchingRecipes(cw.staged, state.recipeDeck) : [];
+  const upgradeRecipes = !isEnemy && cw.dish && !cw.dish.recipeId ? getMatchingRecipes(cw.dish.ingredients, state.recipeDeck) : [];
+  const tutCookLock = !isEnemy && state.isScriptedTut && state.tutorialActive && state.coachIdx === 12;
 
   openModal(`
     <div class="flex items-center justify-between pr-8">
       <h3 class="text-lg font-bold text-amber-200">${isEnemy ? '敌方 · ' : ''}${cw.icon} ${cw.name}</h3>
       <span class="text-xs px-2 py-0.5 rounded ${cw.dish ? 'bg-emerald-700 text-white' : 'bg-stone-800 text-amber-200'}">
-        ${cw.frozen > 0 ? `❄️冻结(${cw.frozen})` : cw.dish ? '已出锅' : cw.rested ? '休息中' : '就绪'}
+        ${cw.frozen > 0 ? `❄️冻结 ${cw.frozen}` : cw.dish ? '已出锅' : cw.rested ? '休息中' : '就绪'}
       </span>
     </div>
-    <div class="text-xs text-amber-100/75 mt-1">烹饪耗 <strong>${cw.cost} 精力</strong> · 容量 ${cw.cap} · 加成 +${cw.cookBonus}（入锅无额外精力，仅付食材本身费用）</div>
+    <div class="text-xs text-amber-100/75 mt-1">烹饪耗 <strong>${cw.cost} 精力</strong> · 容量 ${cw.cap} · 加成 +${cw.cookBonus}</div>
     <div class="text-xs text-amber-200/90 mt-1 p-2 rounded-lg bg-black/25 border border-amber-200/10">${cw.skillDesc}</div>
 
     <div class="mt-3">
@@ -159,31 +157,31 @@ function openCookwareModal(cw, isEnemy = false) {
         </div>
       ` : cw.staged.length ? `
         <div class="p-3 rounded-xl bg-black/30 border border-amber-300/20">
-          <div class="text-[11px] text-amber-200/80 mb-1.5">锅内食材（${cw.staged.length}/${cw.cap}）：</div>
+          <div class="text-[11px] text-amber-200/80 mb-1.5">锅内食材 ${cw.staged.length}/${cw.cap}</div>
           <div class="flex flex-wrap gap-1.5">
             ${cw.staged.map(i => `<span class="text-xs px-2 py-0.5 rounded bg-amber-100 text-stone-900 font-semibold">${i.icon}${i.name}</span>`).join('')}
           </div>
-          <div class="text-xs font-bold text-amber-300 mt-2">预估：${preview.name} · 美味 ${preview.total}${preview.isPoison ? ' ⚠️毒' : ''}</div>
+          <div class="text-xs font-bold text-amber-300 mt-2">普通烹饪预估：${preview.name} · 美味 ${preview.total}${preview.isPoison ? ' ⚠️毒' : ''}</div>
         </div>
       ` : `<div class="p-4 text-center rounded-xl border border-dashed border-stone-600 text-xs text-stone-400">锅内为空</div>`}
     </div>
 
     ${isEnemy ? '' : `
       <div class="mt-4 flex flex-wrap gap-2">
+        ${(matchingRecipes.length || upgradeRecipes.length) ? `
+          <button id="mcw-recipe" class="w-full btn-gold rounded-xl py-2 text-xs">
+            📖 打开菜谱卡组融合 · 可选 ${(matchingRecipes.length || upgradeRecipes.length)} 种菜肴
+          </button>
+        ` : ''}
         ${cw.dish ? `
-          <button id="mcw-serve" class="flex-1 btn-emerald rounded-xl py-2 text-xs" ${targetCus && (targetCus.eaten || 0) < targetCus.satiety ? '' : 'disabled'}>
-            🛎️ 上菜给 ${targetCus ? targetCus.name : '（请先选顾客）'}
-          </button>
+          <div class="w-full text-center text-[11px] text-emerald-200/90">关闭后点击或拖动该厨具至顾客上菜</div>
         ` : `
-          <button id="mcw-stage" class="flex-1 btn-slate rounded-xl py-2 text-xs font-semibold" ${cw.frozen > 0 || cw.rested || !selIngs.length || cw.staged.length >= cw.cap ? 'disabled' : ''}>
-            放入选中食材（付食材费）
+          <button id="mcw-cook" class="flex-1 btn-emerald rounded-xl py-2 text-xs" ${(tutCookLock || cw.frozen > 0 || cw.rested || !cw.staged.length || state.stamina < cw.cost) ? 'disabled' : ''}>
+            🔥 普通烹饪 ${cw.cost}⚡
           </button>
-          <button id="mcw-cook" class="flex-1 btn-gold rounded-xl py-2 text-xs" ${cw.frozen > 0 || cw.rested || !cw.staged.length || state.stamina < cw.cost ? 'disabled' : ''}>
-            🔥 烹饪 (${cw.cost}精力)
-          </button>
-          ${cw.staged.length ? `<button id="mcw-undo" class="btn-slate rounded-xl px-3 py-2 text-xs">取回</button>` : ''}
+          ${cw.staged.length ? `<button id="mcw-undo" class="btn-slate rounded-xl px-3 py-2 text-xs" ${tutCookLock ? 'disabled' : ''}>取回</button>` : ''}
           ${(cw.id === 'wok' || cw.id === 'grill') && !cw.rested && cw.frozen === 0 ? `
-            <button id="mcw-skill" class="w-full btn-slate rounded-xl py-1.5 text-xs text-amber-200 border-amber-300/30">
+            <button id="mcw-skill" class="w-full btn-slate rounded-xl py-1.5 text-xs text-amber-200 border-amber-300/30" ${tutCookLock ? 'disabled' : ''}>
               发动厨具技能：${cw.id === 'wok' ? '休息：拉一个新的顾客进大厅' : '休息并支付2⚡：召回并直接烹饪'}
             </button>
           ` : ''}
@@ -193,10 +191,8 @@ function openCookwareModal(cw, isEnemy = false) {
   `);
 
   if (isEnemy) return;
-  const bServe = document.getElementById('mcw-serve');
-  if (bServe) bServe.addEventListener('click', () => { closeModal(); serveToSelected(cw.id); });
-  const bStage = document.getElementById('mcw-stage');
-  if (bStage) bStage.addEventListener('click', () => { closeModal(); stageSelectedToCookware(cw.id); });
+  const bRec = document.getElementById('mcw-recipe');
+  if (bRec) bRec.addEventListener('click', () => { SFX.click(); openRecipeDeckModal(); });
   const bCook = document.getElementById('mcw-cook');
   if (bCook) bCook.addEventListener('click', () => { closeModal(); cookInCookware(cw.id); });
   const bUndo = document.getElementById('mcw-undo');
@@ -205,21 +201,78 @@ function openCookwareModal(cw, isEnemy = false) {
   if (bSkill) bSkill.addEventListener('click', () => useCookwareSkill(cw.id));
 }
 
+function openRecipeDeckModal() {
+  const options = getActivatableRecipeOptions('player');
+  const totalLeft = state.recipeDeck.length;
+  const tutLockRecipe = state.isScriptedTut && state.tutorialActive && state.coachIdx === 12;
+
+  const cardsHtml = RECIPES.map(r => {
+    const left = state.recipeDeck.filter(rc => rc.id === r.id).length;
+    const matchOpts = options.filter(o => o.recipe.id === r.id);
+    const isReady = matchOpts.length > 0 && left > 0;
+    return `
+      <div class="recipe-deck-card ${isReady ? 'is-ready' : ''} ${left === 0 ? 'is-empty' : ''}">
+        <div class="flex items-center justify-between gap-1">
+          <strong class="text-sm text-amber-100">${r.icon} ${r.name}</strong>
+          <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-black/35 border border-amber-300/35 font-black">×${left}/${r.maxCopies || 2}</span>
+        </div>
+        <div class="text-[11px] text-amber-200/90">材料：${r.req}</div>
+        <div class="text-[11px] text-slate-100/90 leading-snug">${r.bonus}</div>
+        ${isReady ? `
+          <div class="flex flex-col gap-1 mt-1">
+            ${matchOpts.map((opt, idx) => `
+              <button data-fuse-recipe="${r.id}" data-fuse-cw="${opt.cw.id}" class="btn-gold rounded-lg py-1.5 px-2 text-[11px] font-black" ${opt.canAfford ? '' : 'disabled'}>
+                ✨ ${opt.cw.icon}${opt.cw.name} · ${opt.mode === 'upgrade' ? '升级融合 0⚡' : `融合烹饪 ${opt.staminaCost}⚡`}
+              </button>
+            `).join('')}
+          </div>
+        ` : `<div class="text-[10px] text-amber-100/50 mt-auto pt-1">${left === 0 ? '已全部消耗' : '未满足锅内材料'}</div>`}
+      </div>
+    `;
+  }).join('');
+
+  openModal(`
+    <div class="flex items-center justify-between pr-8 mb-1">
+      <h3 class="text-lg font-bold text-amber-200">📖 菜谱卡组</h3>
+      <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-300/40 text-amber-200 font-bold">剩余 ${totalLeft} 张</span>
+    </div>
+    <div class="text-[11px] text-amber-100/75 mb-3">同名菜肴卡携带上限 2 张。锅内凑齐材料后点击对应菜肴卡融合烹饪，消耗的菜肴卡进入弃牌堆。</div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${cardsHtml}</div>
+  `);
+
+  document.querySelectorAll('[data-fuse-recipe]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const rid = btn.dataset.fuseRecipe;
+      const cwId = btn.dataset.fuseCw;
+      if (tutLockRecipe && rid !== 'dish_moon_scallion_meat') {
+        showToast('教学期间请选择《月光葱爆肉》。', 'amber');
+        return;
+      }
+      closeModal();
+      cookWithRecipe(cwId, rid);
+    });
+  });
+  requestAnimationFrame(updateCoach);
+}
+
 function openRulesModal() {
   openModal(`
     <h3 class="text-lg font-bold text-amber-200 mb-2">📖 规则与食谱速查</h3>
     <div class="space-y-2 text-xs text-amber-100/85 leading-relaxed">
       <div class="p-2.5 rounded-xl bg-black/25 border border-amber-200/15">
-        <strong>胜负：</strong>与对手同场使用食材与厨具抢客，率先达到 <strong>40 客流量</strong> 者胜。
+        <strong>胜负：</strong>与对手同桌抢客，率先达到 <strong>40 客流量</strong> 者胜。
       </div>
       <div class="p-2.5 rounded-xl bg-black/25 border border-amber-200/15">
-        <strong>精力：</strong>每回合归零并抽2牌。弃 1 张食材 <strong>+2⚡</strong>；休息 1 位已有顾客 <strong>+1⚡</strong>。使用食材（入锅或生吃）均需支付食材自身费用；<strong>入锅本身不收额外精力</strong>，烹饪时支付厨具精力。
+        <strong>精力与操作：</strong>每回合精力归零并抽 2 牌。点击或拖动手牌即可瞄准目标：连向顾客生吃上菜、连向厨具入锅、连向弃牌槽 +2⚡、向上拖出施放能力卡。
       </div>
       <div class="p-2.5 rounded-xl bg-black/25 border border-amber-200/15">
-        <strong>饱腹圆圈：</strong>空圈为饱腹上限，每吃 1 道菜填满 1 圈并减美味要求。全满不可再吃；回合结束未满足则进度清零。
+        <strong>菜谱卡组：</strong>同名菜肴卡携带上限 2 张。锅内凑齐材料后，菜谱卡组会亮起金光，选择对应菜肴卡即可融合获得额外加成，并将该卡送入弃牌堆。
+      </div>
+      <div class="p-2.5 rounded-xl bg-black/25 border border-amber-200/15">
+        <strong>饱腹圆圈：</strong>每吃 1 道菜填满 1 圈并减美味要求；全满不可再吃，回合结束未满足则清零。
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-        ${RECIPES.map(r => `<div class="p-2 rounded-lg bg-emerald-950/40 border border-emerald-400/25"><strong>《${r.name}》</strong> ${r.req}<br/><span class="text-amber-200/80">${r.bonus}</span></div>`).join('')}
+        ${RECIPES.map(r => `<div class="p-2 rounded-lg bg-emerald-950/40 border border-emerald-400/25"><strong>${r.icon}《${r.name}》</strong> ${r.req}<br/><span class="text-amber-200/80">${r.bonus}</span></div>`).join('')}
       </div>
     </div>
   `);
@@ -264,6 +317,16 @@ function openDiscardModal(side = 'player') {
   const ordered = list.slice().reverse();
   const renderCard = (c) => {
     if (!c) return '';
+    if (c.isRecipeCard) {
+      return `<div class="rounded-xl p-2.5 bg-amber-900/45 border border-amber-300/60 text-xs">
+        <div class="flex items-center justify-between gap-1">
+          <strong class="text-amber-100 truncate">${c.icon || '📖'} 《${c.name || ''}》</strong>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-200 font-bold shrink-0">菜肴卡</span>
+        </div>
+        <div class="text-[10px] text-amber-200/80 mt-0.5">材料：${c.req || ''}</div>
+        <div class="text-[11px] text-slate-100/90 mt-1 leading-snug">${c.bonus || c.effect || ''}</div>
+      </div>`;
+    }
     if (c.kind === 'ability') {
       return `<div class="rounded-xl p-2.5 bg-teal-950/60 border border-teal-400/40 text-xs">
         <div class="flex items-center justify-between gap-1">
@@ -288,7 +351,7 @@ function openDiscardModal(side = 'player') {
   };
   openModal(`
     <div class="flex items-center justify-between pr-8 mb-2.5">
-      <h3 class="text-base font-bold text-amber-200">🗑️ 弃牌堆（含已给顾客吃掉的牌）</h3>
+      <h3 class="text-base font-bold text-amber-200">🗑️ 弃牌堆</h3>
     </div>
     <div class="grid grid-cols-2 gap-1.5 mb-3 bg-slate-950/70 p-1 rounded-xl border border-amber-300/25">
       <button id="disc-tab-player" class="rounded-lg py-1.5 text-xs font-bold ${side === 'player' ? 'bg-emerald-600 text-white' : 'text-amber-100/75 hover:bg-stone-800'}">我方弃牌堆 (${state.discard.length})</button>

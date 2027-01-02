@@ -16,4 +16,16 @@ window.ChefGame.registerCard({
   "effect": "获得1精力，抽1张牌。若处于狩猎状态，对当前野生动物造成1点伤害。",
   "code": "00017",
   "category": "ability"
+,
+  effects: [
+    {
+      timing: 'onPlay',
+      optional: false,
+      apply: (ctx) => {
+        ctx.gainStamina(ctx.seat, 1);
+        ctx.draw(ctx.seat, 1);
+        ctx.dealHuntDamage(ctx.seat, 1);
+      }
+    }
+  ]
 });

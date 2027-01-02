@@ -15,4 +15,12 @@ window.ChefGame.registerCard({
   "effect": "从顾客牌堆随机展示3名顾客，选择1名加入大厅。",
   "code": "00014",
   "category": "ability"
+,
+  effects: [
+    {
+      timing: 'onPlay',
+      optional: false,
+      apply: async (ctx) => { await ctx.discoverCustomers(ctx.seat, 3, '吟游招徕 · 选 1 位进大厅'); }
+    }
+  ]
 });
