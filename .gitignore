@@ -1,0 +1,6 @@
+# 本地自动化测试临时文件（无头浏览器 profile / 日志 / 临时脚本与截图）
+.edge-test-profile/
+.edge-test.log*
+_test_*.js
+_shot_*.png
+_shots.js

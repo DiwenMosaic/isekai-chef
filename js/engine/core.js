@@ -13,6 +13,8 @@
  *   - onAura          常驻光环修正（例如大厅流浪汉减半）
  *   - onTurnStart     回合开始
  *   - onTurnEnd       回合结束
+ *   - cookwareSkill   厨具主动技能（休息发动）
+ *   - cookwareServed  用该厨具烹饪的菜肴上菜后（如秘银砂锅抽牌）
  *   - chain           预留：对手行动时的连锁/反制响应队列
  */
 (function (root) {
@@ -63,27 +65,23 @@
   }
 
   // ==================== SYMMETRIC STATE CREATION ====================
-  function createCookware(prefix) {
-    return [
-      {
-        uid: `${prefix}_wok`, id: 'wok', name: '黑铁炒锅', icon: '🍳',
-        cost: 2, cap: 3, cookBonus: 1,
-        skillDesc: '休息：拉一个新的顾客进大厅',
-        rested: false, frozen: 0, staged: [], dish: null
-      },
-      {
-        uid: `${prefix}_pot`, id: 'claypot', name: '秘银砂锅', icon: '🍲',
-        cost: 2, cap: 2, cookBonus: 0,
-        skillDesc: '特性：菜肴上菜后抽 1 张牌',
-        rested: false, frozen: 0, staged: [], dish: null
-      },
-      {
-        uid: `${prefix}_grl`, id: 'grill', name: '矮人烤架', icon: '🔥',
-        cost: 1, cap: 1, cookBonus: 2,
-        skillDesc: '休息并支付2精力：从弃牌堆召回1张食材并直接烹饪。',
-        rested: false, frozen: 0, staged: [], dish: null
-      }
-    ];
+  function createCookware(prefix, codes) {
+    const { COOKWARE_POOL } = getPools();
+    let tpls;
+    if (Array.isArray(codes)) {
+      tpls = codes.map(code => COOKWARE_POOL.find(c => c.code === code || c.id === code)).filter(Boolean);
+    } else {
+      tpls = COOKWARE_POOL.filter(c => c.starter !== false);
+      if (!tpls.length) tpls = COOKWARE_POOL.slice(0, 3);
+    }
+    // 厨具本身就是卡牌：从 card 模板克隆，保留 effects / skillDesc / skillCost 等字段
+    return tpls.slice(0, 3).map((t, i) => ({
+      ...cloneCardInstance(t, `${prefix}_${t.id || i}`),
+      rested: false,
+      frozen: 0,
+      staged: [],
+      dish: null
+    }));
   }
 
   function createSeatState(seat, hero) {
@@ -139,6 +137,30 @@
     return deck;
   }
 
+  function templateByCode(code) {
+    return ChefGame.cardMap[code] || (ChefGame.cardList || []).find(c => c.code === code || c.id === code) || null;
+  }
+
+  function buildMainDeckFromCodes(gameState, codes) {
+    const deck = [];
+    (codes || []).forEach(code => {
+      const t = templateByCode(code);
+      if (!t || (t.category !== 'ingredient' && t.category !== 'ability')) return;
+      deck.push(cloneCardInstance(t, nextUid(gameState, t.category === 'ability' ? 'abi' : 'ing')));
+    });
+    return shuffleArr(gameState, deck);
+  }
+
+  function buildRecipeDeckFromCodes(gameState, codes) {
+    const deck = [];
+    (codes || []).forEach(code => {
+      const t = templateByCode(code);
+      if (!t || t.category !== 'recipe') return;
+      deck.push(cloneCardInstance(t, nextUid(gameState, 'rec')));
+    });
+    return deck;
+  }
+
   function buildCustomerDeck(gameState, stage) {
     const { CUSTOMER_POOL, VAGABOND_CARD } = getPools();
     const deck = [];
@@ -181,10 +203,19 @@
       createSeatState(0, heroes[0]),
       createSeatState(1, heroes[1])
     ];
-    targetState.players[0].deck = buildIngredientDeck(targetState, stage);
-    targetState.players[1].deck = buildIngredientDeck(targetState, stage);
-    targetState.players[0].recipeDeck = buildRecipeDeck(targetState);
-    targetState.players[1].recipeDeck = buildRecipeDeck(targetState);
+    const loadouts = Array.isArray(opts.loadouts) ? opts.loadouts : [];
+    const applyLoadout = (seat, p) => {
+      const lo = loadouts[seat] || null;
+      p.deck = (lo && Array.isArray(lo.mainDeck))
+        ? buildMainDeckFromCodes(targetState, lo.mainDeck)
+        : buildIngredientDeck(targetState, stage);
+      p.recipeDeck = (lo && Array.isArray(lo.recipeDeck))
+        ? buildRecipeDeckFromCodes(targetState, lo.recipeDeck)
+        : buildRecipeDeck(targetState);
+      p.cookware = createCookware(seat === 0 ? 'p' : 'e', lo && Array.isArray(lo.cookware) ? lo.cookware : undefined);
+    };
+    applyLoadout(0, targetState.players[0]);
+    applyLoadout(1, targetState.players[1]);
     targetState.shared.customerDeck = buildCustomerDeck(targetState, stage);
     return targetState;
   }
@@ -417,6 +448,37 @@
         emitEvent({ type: 'effect', seat, msg: '将【流浪汉】加入了大厅' });
         return v;
       },
+      summonCustomerFromDeck: () => {
+        if (!gs.shared.customerDeck.length) return null;
+        if (gs.shared.hall.length >= 6) gs.shared.hall.pop();
+        const newCus = gs.shared.customerDeck.pop();
+        gs.shared.hall.push(newCus);
+        emitEvent({ type: 'effect', seat, msg: `拉来 1 位新顾客【${newCus.name}】进入大厅` });
+        return newCus;
+      },
+      recallDiscardIngredientAndCook: async (cookware) => {
+        const cw = cookware || (extra && extra.cookware);
+        if (!cw) return null;
+        const ings = p.discard.filter(c => c.kind === 'ingredient');
+        if (!ings.length) return null;
+        let picked = null;
+        if (resolver && typeof resolver.choose === 'function') {
+          picked = await resolver.choose(seat, {
+            kind: 'card',
+            title: `${extra && extra.cookware ? extra.cookware.name : '厨具'} · 从弃牌堆召回 1 张食材`,
+            options: ings
+          });
+        } else {
+          picked = ings[0];
+        }
+        if (!picked) return null;
+        p.discard = p.discard.filter(c => c.uid !== picked.uid);
+        cw.dish = evaluateCookGroup(gs, seat, [picked], cw);
+        cw.staged = [];
+        await runCardTiming(gs, picked, 'onCooked', seat, resolver, emitEvent, { cookware: cw, dish: cw.dish });
+        emitEvent({ type: 'effect', seat, msg: `召回【${picked.name}】并直接烹饪出${cw.dish.name}（美味${cw.dish.total}）` });
+        return cw.dish;
+      },
       grantWildMonsterToHand: (targetSeat, levels = [1, 2]) => {
         const { MONSTER_POOLS } = getPools();
         const pool = levels.flatMap(lv => MONSTER_POOLS[lv] || []);
@@ -539,7 +601,6 @@
     ingredients.forEach(ing => {
       runCardTimingSync(gs, ing, 'onCalcCook', seat, helper);
     });
-    if (cw && cw.id === 'claypot') triggers.push('【秘银砂锅】上菜后抽1张牌');
 
     const cookwareBonus = cw ? cw.cookBonus : 0;
     return {
@@ -744,32 +805,21 @@
       case 'USE_COOKWARE_SKILL': {
         const cw = p.cookware.find(x => x.id === action.cwId);
         if (!cw || cw.rested || cw.frozen > 0 || cw.dish) return fail('该厨具技能当前不可用');
-        if (cw.id === 'wok') {
-          if (!gs.shared.customerDeck.length) return fail('顾客牌堆已空！');
-          cw.rested = true;
-          if (gs.shared.hall.length >= 6) gs.shared.hall.pop();
-          const newCus = gs.shared.customerDeck.pop();
-          gs.shared.hall.push(newCus);
-          emit({ type: 'cookware_skill', seat, cw, msg: '黑铁炒锅休息：拉来 1 位新顾客！' });
-          return { ok: true, customer: newCus, events };
+        const tpl = findTemplate(cw) || cw;
+        const hasSkill = Array.isArray(tpl.effects) && tpl.effects.some(h => h.timing === 'cookwareSkill');
+        if (!hasSkill) return fail('该厨具没有主动技能');
+        const cost = tpl.skillCost || 0;
+        if (p.stamina < cost) return fail(`精力不足！发动【${cw.name}】技能需要 ${cost} 精力。`);
+        const preCtx = makeEffectContext(gs, seat, resolver, emit, { cookware: cw });
+        if (typeof tpl.canUseSkill === 'function' && !tpl.canUseSkill(preCtx)) {
+          return fail(tpl.skillUnavailable || '该厨具技能当前无法发动');
         }
-        if (cw.id === 'grill') {
-          if (p.stamina < 2) return fail('精力不足！发动【矮人烤架】需要 2 精力。');
-          const ings = p.discard.filter(c => c.kind === 'ingredient');
-          if (!ings.length) return fail('弃牌堆没有食材！');
-          const picked = action.pickUid
-            ? ings.find(c => c.uid === action.pickUid)
-            : (resolver && resolver.choose ? await resolver.choose(seat, { kind: 'card', title: '矮人烤架 · 召回并直接烹饪', options: ings }) : ings[0]);
-          if (!picked) return fail('已取消选择');
-          p.stamina -= 2;
-          p.discard = p.discard.filter(c => c.uid !== picked.uid);
-          cw.dish = evaluateCookGroup(gs, seat, [picked], cw);
-          cw.staged = [];
-          cw.rested = true;
-          emit({ type: 'cookware_skill', seat, cw, dish: cw.dish, msg: `【矮人烤架】召回【${picked.name}】并直接烹饪出${cw.dish.name}（美味${cw.dish.total}）！` });
-          return { ok: true, dish: cw.dish, events };
-        }
-        return fail('该厨具没有主动技能');
+        p.stamina -= cost;
+        cw.rested = true;
+        await runCardTiming(gs, cw, 'cookwareSkill', seat, resolver, emit, { cookware: cw });
+        addEngineLog(gs, `${seat === 0 ? '' : `[敌方] `}发动【${cw.name}】的厨具技能。`, seat === 0 ? 'info' : 'enemy');
+        emit({ type: 'cookware_skill', seat, cw, msg: `${cw.name}：${tpl.skillDesc || '发动技能'}` });
+        return { ok: true, cw, events };
       }
 
       case 'SERVE': {
@@ -863,9 +913,9 @@
               if (typeof d.fn === 'function') await d.fn(effCtx);
             }
           }
-          if (dish.cookwareId === 'claypot') {
-            drawCards(gs, seat, 1);
-            emit({ type: 'effect', seat, msg: '【秘银砂锅】上菜后抽 1 张牌' });
+          // 厨具卡自身的“上菜后”时点（如秘银砂锅抽牌、星辉炖锅抽牌 + 精力）
+          if (cw) {
+            await runCardTiming(gs, cw, 'cookwareServed', seat, resolver, emit, { ...serveCtxExtra, isCooked: true, cookware: cw, dish });
           }
         } else if (rawIng) {
           await runCardTiming(gs, rawIng, 'onServed', seat, resolver, emit, { ...serveCtxExtra, isCooked: false, isSolo: true });
@@ -1071,7 +1121,8 @@
     TIMINGS: [
       'onPlay', 'onStage', 'onCalcCook', 'onCooked',
       'onCalcRawServe', 'onServed', 'onAcquired', 'onRest',
-      'onAura', 'onTurnStart', 'onTurnEnd'
+      'onAura', 'onTurnStart', 'onTurnEnd',
+      'cookwareSkill', 'cookwareServed'
     ],
     createGameState,
     initGameState,

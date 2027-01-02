@@ -140,12 +140,7 @@ function updateCoach() {
   }
 
   const step = useHunt ? HUNT_COACH_STEPS[state.huntCoachIdx] : COACH_STEPS[state.coachIdx];
-  if (step && (step.sel.includes('data-cw-id') || step.sel.includes('btn-recipe-deck')) && state.activeMidTab !== 'kitchen') {
-    state.activeMidTab = 'kitchen';
-    renderMidPanels();
-    // 重绘面板会替换 DOM 节点，必须重建点击瞄准的可落点引用
-    if (window.syncTargetingUI) window.syncTargetingUI();
-  } else if (step && step.sel.includes('data-res-id') && state.activeMidTab !== 'reserved') {
+  if (step && step.sel.includes('data-res-id') && state.activeMidTab !== 'reserved') {
     state.activeMidTab = 'reserved';
     renderMidPanels();
     if (window.syncTargetingUI) window.syncTargetingUI();

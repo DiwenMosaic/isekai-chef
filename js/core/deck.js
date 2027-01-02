@@ -4,7 +4,7 @@
 const createDeck = (stage) => Engine.buildIngredientDeck(state, stage);
 const createRecipeDeck = () => Engine.buildRecipeDeck(state);
 const createCustomerDeck = (stage = 3) => Engine.buildCustomerDeck(state, stage);
-const createCookware = (prefix = 'p') => Engine.createCookware(prefix);
+const createCookware = (prefix = 'p', codes) => Engine.createCookware(prefix, codes);
 const drawFor = (side, n) => Engine.drawCards(state, side === 'enemy' ? 1 : 0, n);
 const refillHall = () => Engine.refillHall(state);
 const hasVagabond = () => state.shared.hall.some(c => c.isVagabond);

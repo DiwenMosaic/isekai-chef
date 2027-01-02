@@ -38,7 +38,7 @@ Object.assign(state, {
   selectedCustomerId: null,
   selectedCustomerZone: null,
   detailStripHtml: '',
-  activeMidTab: 'kitchen',
+  activeMidTab: 'owned',
   tutorialActive: false,
   tutorialStep: 0,
   enemyLastAction: '等待开局…'

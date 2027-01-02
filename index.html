@@ -95,6 +95,7 @@
           <button id="btn-skip-tutorial" class="btn-slate rounded-xl px-4 py-2 text-xs font-semibold">⚡ 跳过教程 · 第4关起</button>
           <div class="flex items-center justify-between text-xs text-amber-100/75 px-1">
             <button id="btn-home-rules" class="underline hover:text-amber-300">规则/食谱</button>
+            <button id="btn-home-shop" class="underline hover:text-amber-300">🛒 采购/构筑</button>
             <button id="btn-home-sound" class="hover:text-amber-300">🔊 音效：开</button>
           </div>
         </div>
@@ -106,6 +107,34 @@
           <span class="text-[11px] text-amber-100/60">点击卡片直接入座开战</span>
         </div>
         <div id="home-enemy-grid" class="grid grid-cols-5 gap-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHOP / PREPARATION SCREEN -->
+  <div id="shop-screen" class="hidden w-full h-full p-3 flex flex-col">
+    <div class="tavern-panel rounded-2xl p-3 flex-1 min-h-0 flex flex-col">
+      <div class="flex items-center justify-between gap-2 border-b border-amber-300/25 pb-2 shrink-0">
+        <div class="min-w-0">
+          <h2 class="text-lg font-black text-amber-100">🛒 采购 · 准备阶段</h2>
+          <div id="shop-subtitle" class="text-[11px] text-amber-100/70">购买更强的卡牌，然后调整你的构筑</div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="px-2 py-1 rounded-xl bg-amber-500/20 border border-amber-300/40 text-amber-200 text-xs font-black">💰 <span id="shop-gold">0</span></span>
+          <button id="shop-close" class="btn-slate rounded-lg px-2 py-1 text-[11px]">返回</button>
+        </div>
+      </div>
+      <div id="shop-tabs" class="mt-2 flex items-center gap-1 shrink-0"></div>
+      <div class="shop-body mt-2 flex-1 min-h-0 flex gap-2">
+        <div id="shop-list" class="flex-1 min-w-0 overflow-y-auto scroll-thin pr-1"></div>
+        <div id="shop-deck" class="shop-deck overflow-y-auto scroll-thin"></div>
+      </div>
+      <div class="mt-2 flex items-center justify-between gap-2 shrink-0">
+        <div id="shop-hint" class="text-[10px] text-amber-100/60"></div>
+        <div class="flex items-center gap-2">
+          <button id="shop-home" class="btn-slate rounded-lg px-3 py-1.5 text-[11px]">返回主页</button>
+          <button id="shop-next" class="btn-gold rounded-xl px-4 py-1.5 text-xs">开始下一关 →</button>
+        </div>
       </div>
     </div>
   </div>
@@ -206,16 +235,13 @@
         <div class="hs-kitchen-lane rounded-2xl p-2 flex-1 min-w-0 flex flex-col gap-1.5">
           <div class="flex items-center justify-between gap-1.5 flex-wrap">
             <div class="flex items-center gap-1">
-              <button id="tab-kitchen" class="hs-tab active">🍳 厨具</button>
               <button id="tab-hunting" class="hs-tab">🏹 狩猎<span id="hunt-tab-badge" class="ml-0.5 text-[9px]">🔒</span></button>
-              <button id="tab-owned" class="hs-tab">👑 已有(<span id="owned-count">0</span>)</button>
+              <button id="tab-owned" class="hs-tab active">👑 已有(<span id="owned-count">0</span>)</button>
               <button id="tab-reserved" class="hs-tab">📌 预约(<span id="reserved-count">0</span>/3)</button>
             </div>
-            <span id="hs-mid-hint" class="hs-hint-text text-[10px] text-amber-100/65">食材入锅后可点击厨具或亮起的菜谱卡组融合</span>
+            <span id="hs-mid-hint" class="hs-hint-text text-[10px] text-amber-100/65">切换查看 狩猎 / 已有顾客 / 预约席</span>
           </div>
 
-          <!-- 3 Cookware Stations -->
-          <div id="panel-kitchen" class="grid grid-cols-3 gap-2 flex-1"></div>
           <!-- Hunting -->
           <div id="panel-hunting" class="hidden flex-1"></div>
           <!-- Owned -->
@@ -240,6 +266,12 @@
         </div>
       </section>
 
+      <!-- COOKWARE MENU BAR: 独立于狩猎 / 已有 / 预约，始终可见 -->
+      <section class="hs-cookware-bar hs-kitchen-lane rounded-2xl px-2 py-1 flex items-center gap-2 shrink-0">
+        <span class="shrink-0 text-[11px] font-black text-amber-200 leading-tight">🍳 厨具</span>
+        <div id="panel-kitchen" class="grid grid-cols-3 gap-1.5 flex-1 min-w-0"></div>
+      </section>
+
       <!-- Legacy Detail Strip (kept hidden; Hearthstone hover/long-press card preview replaces it) -->
       <div id="detail-strip" class="hidden">
         <div id="detail-strip-text"></div>
@@ -249,20 +281,20 @@
       <!-- PLAYER DOCK & HEARTHSTONE FANNED HAND -->
       <section class="hs-player-dock mt-auto shrink-0 flex flex-col gap-1">
         <div class="flex flex-wrap items-center justify-between gap-1.5 px-1">
-          <div class="flex items-center gap-1.5 text-xs">
-            <span class="hs-num-gem hs-gem-stamina-lg" title="当前精力">⚡<span id="stat-stamina">0</span></span>
-            <span class="hs-num-gem hs-gem-gold" title="资金">💰<span id="stat-gold">0</span></span>
-            <span class="hs-num-gem hs-gem-deck" title="牌库剩余">🃏<span id="stat-deck">0</span></span>
-            <button id="btn-open-discard" class="hs-num-gem hs-gem-discard hover:brightness-115 cursor-pointer" title="查看我方/敌方弃牌堆">🗑️<span id="stat-discard">0</span></button>
-            <span id="hunting-status-indicator" class="hidden px-2 py-0.5 rounded-full bg-rose-900/90 border border-rose-400/60 text-rose-100 text-[10px] font-bold">🏹狩猎中</span>
-          </div>
-
           <div id="player-dock-actions" class="flex flex-wrap items-center gap-1.5">
             <button id="btn-recipe-deck" class="hs-recipe-btn" title="菜谱卡组：锅内凑齐材料时高亮，选择菜肴卡融合烹饪">
               <span>📖 菜谱卡组</span>
               <span id="recipe-deck-count" class="hs-recipe-count">8</span>
               <span id="recipe-ready-badge" class="hidden hs-recipe-badge">可融合</span>
             </button>
+          </div>
+
+          <div class="flex items-center gap-1.5 text-xs">
+            <span class="hs-num-gem hs-gem-stamina-lg" title="当前精力">⚡<span id="stat-stamina">0</span></span>
+            <span class="hs-num-gem hs-gem-gold" title="资金">💰<span id="stat-gold">0</span></span>
+            <span class="hs-num-gem hs-gem-deck" title="牌库剩余">🃏<span id="stat-deck">0</span></span>
+            <button id="btn-open-discard" class="hs-num-gem hs-gem-discard hover:brightness-115 cursor-pointer" title="查看我方/敌方弃牌堆">🗑️<span id="stat-discard">0</span></button>
+            <span id="hunting-status-indicator" class="hidden px-2 py-0.5 rounded-full bg-rose-900/90 border border-rose-400/60 text-rose-100 text-[10px] font-bold">🏹狩猎中</span>
           </div>
         </div>
 
@@ -287,7 +319,7 @@
   <script src="js/data/recipes.js"></script>
   <script src="js/data/tutorial_data.js"></script>
 
-  <!-- 2. 独立卡牌文件（代号 00001 ~ 00049，详表见 CARD_TABLE.md） -->
+  <!-- 2. 独立卡牌文件（代号 00001 ~ 00055，详表见 CARD_TABLE.md） -->
   <script src="cards/00001.js"></script>
   <script src="cards/00002.js"></script>
   <script src="cards/00003.js"></script>
@@ -337,29 +369,39 @@
   <script src="cards/00047.js"></script>
   <script src="cards/00048.js"></script>
   <script src="cards/00049.js"></script>
+  <script src="cards/00050.js"></script>
+  <script src="cards/00051.js"></script>
+  <script src="cards/00052.js"></script>
+  <script src="cards/00053.js"></script>
+  <script src="cards/00054.js"></script>
+  <script src="cards/00055.js"></script>
 
-  <!-- 3. 规则内核（零 DOM，双座位对称，必须在 state.js 之前加载） -->
+  <!-- 3. 玩家档案（金币 / 收藏 / 卡组构筑，localStorage 持久化） -->
+  <script src="js/meta/profile.js"></script>
+
+  <!-- 4. 规则内核（零 DOM，双座位对称，必须在 state.js 之前加载） -->
   <script src="js/engine/core.js"></script>
 
-  <!-- 4. 核心模块 -->
+  <!-- 5. 核心模块 -->
   <script src="js/core/audio.js"></script>
   <script src="js/core/state.js"></script>
   <script src="js/core/viewport.js"></script>
   <script src="js/core/deck.js"></script>
 
-  <!-- 5. 游戏逻辑系统 -->
+  <!-- 6. 游戏逻辑系统 -->
   <script src="js/systems/cooking.js"></script>
   <script src="js/systems/tutorial.js"></script>
   <script src="js/systems/ai.js"></script>
   <script src="js/systems/combat.js"></script>
   <script src="js/systems/hunting.js"></script>
 
-  <!-- 6. 界面渲染与弹窗 -->
+  <!-- 7. 界面渲染与弹窗 -->
   <script src="js/ui/modals.js"></script>
   <script src="js/ui/render.js"></script>
   <script src="js/ui/interactions.js"></script>
+  <script src="js/ui/shop.js"></script>
 
-  <!-- 7. 启动入口 -->
+  <!-- 8. 启动入口 -->
   <script src="js/main.js"></script>
 </body>
 </html>

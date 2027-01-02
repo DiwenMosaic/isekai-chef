@@ -32,6 +32,7 @@
     const CUSTOMER_POOL = all.filter(c => c.category === 'customer');
     const VAGABOND_CARD = all.find(c => c.category === 'vagabond');
     const RECIPE_POOL = all.filter(c => c.category === 'recipe');
-    return { INGREDIENT_TEMPLATES, ABILITY_TEMPLATES, MONSTER_POOLS, CUSTOMER_POOL, VAGABOND_CARD, RECIPE_POOL };
+    const COOKWARE_POOL = all.filter(c => c.category === 'cookware');
+    return { INGREDIENT_TEMPLATES, ABILITY_TEMPLATES, MONSTER_POOLS, CUSTOMER_POOL, VAGABOND_CARD, RECIPE_POOL, COOKWARE_POOL };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));

@@ -161,8 +161,63 @@ function renderHall() {
   // Click handling is unified in interactions.js (click-to-target = drag-to-target)
 }
 
+function renderCookwarePanel() {
+  const pk = document.getElementById('panel-kitchen');
+  if (!pk) return;
+  pk.innerHTML = state.cookware.map(cw => {
+    const free = cw.cap - cw.staged.length;
+    const stagedIcons = cw.staged.map(i => `<span title="${i.name}">${i.icon}</span>`).join('');
+    const recipeReady = !cw.dish && cw.staged.length > 0 && getMatchingRecipes(cw.staged, state.recipeDeck).length > 0;
+    const dishUpgradeReady = cw.dish && !cw.dish.recipeId && getMatchingRecipes(cw.dish.ingredients, state.recipeDeck).length > 0;
+    let statusText, badge, badgeCls, statusCls;
+    if (cw.dish) {
+      statusText = `🍽 ${cw.dish.name.replace(/[《》]/g, '')} · 美味 ${cw.dish.total}`;
+      badge = dishUpgradeReady ? '可融合' : '可上菜';
+      badgeCls = 'bg-emerald-400 text-stone-950';
+      statusCls = 'text-emerald-200';
+    } else if (cw.frozen > 0) {
+      statusText = `❄️ 冻结 ${cw.frozen} 回合`;
+      badge = `⚡${cw.cost}`;
+      badgeCls = 'text-amber-300';
+      statusCls = 'text-sky-200';
+    } else if (cw.rested) {
+      statusText = '休息中';
+      badge = `⚡${cw.cost}`;
+      badgeCls = 'text-amber-300';
+      statusCls = 'text-amber-100/60';
+    } else if (recipeReady) {
+      statusText = `锅内 ${stagedIcons} · 可融合`;
+      badge = '✨';
+      badgeCls = 'bg-amber-300 text-stone-950';
+      statusCls = 'text-amber-200';
+    } else if (cw.staged.length) {
+      statusText = `锅内 ${stagedIcons} · 空位 ${free}/${cw.cap}`;
+      badge = `⚡${cw.cost}`;
+      badgeCls = 'text-amber-300';
+      statusCls = 'text-amber-100/85';
+    } else {
+      statusText = `空位 ${free}/${cw.cap} · 美味 +${cw.cookBonus}`;
+      badge = `⚡${cw.cost}`;
+      badgeCls = 'text-amber-300';
+      statusCls = 'text-amber-100/80';
+    }
+    return `
+      <button data-cw-id="${cw.id}" title="${cw.name} · ${cw.skillDesc || ''}" class="cw-tile hs-cw-chip ${cw.dish ? 'has-dish' : ''} ${recipeReady ? 'drop-valid-gold' : ''} ${cw.frozen > 0 ? 'is-frozen' : ''} ${!cw.dish && cw.rested ? 'is-rested' : ''} rounded-xl px-2 py-1 text-left">
+        <div class="flex items-center gap-1.5 min-w-0 w-full">
+          <span class="text-xl leading-none shrink-0">${cw.icon}</span>
+          <div class="min-w-0 flex-1 leading-tight">
+            <div class="text-[10px] font-black text-amber-100 truncate">${cw.name}</div>
+            <div class="text-[9px] font-bold truncate ${statusCls}">${statusText}</div>
+          </div>
+          <span class="text-[9px] font-black px-1 py-0.5 rounded-full shrink-0 ${badgeCls}">${badge}</span>
+        </div>
+      </button>
+    `;
+  }).join('');
+}
+
 function renderMidPanels() {
-  const tabs = ['kitchen', 'hunting', 'owned', 'reserved'];
+  const tabs = ['hunting', 'owned', 'reserved'];
   tabs.forEach(t => {
     const btn = document.getElementById(`tab-${t}`);
     const pan = document.getElementById(`panel-${t}`);
@@ -171,36 +226,8 @@ function renderMidPanels() {
     pan.classList.toggle('hidden', !active);
   });
 
-  // Player 3 Hearthstone cookware stations
-  const pk = document.getElementById('panel-kitchen');
-  pk.innerHTML = state.cookware.map(cw => {
-    const free = cw.cap - cw.staged.length;
-    const stagedIcons = cw.staged.map(i => `<span class="text-xs leading-none" title="${i.name}">${i.icon}</span>`).join('');
-    const recipeReady = !cw.dish && cw.staged.length > 0 && getMatchingRecipes(cw.staged, state.recipeDeck).length > 0;
-    const dishUpgradeReady = cw.dish && !cw.dish.recipeId && getMatchingRecipes(cw.dish.ingredients, state.recipeDeck).length > 0;
-    return `
-      <button data-cw-id="${cw.id}" class="cw-tile ${cw.dish ? 'has-dish' : ''} ${recipeReady ? 'drop-valid-gold' : ''} ${cw.frozen > 0 ? 'is-frozen' : ''} ${!cw.dish && cw.rested ? 'is-rested' : ''} rounded-xl p-2 flex flex-col items-center justify-between gap-1">
-        <div class="w-full flex items-center justify-between text-[10px]">
-          <span class="font-black text-amber-200 truncate">${cw.name}</span>
-          ${cw.dish
-            ? `<span class="px-1.5 py-0.5 rounded-full bg-emerald-400 text-stone-950 font-black text-[9px] shrink-0">${dishUpgradeReady ? '可融合' : '可上菜'}</span>`
-            : recipeReady
-              ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-300 text-stone-950 font-black text-[9px] shrink-0">✨可融合</span>'
-              : `<span class="font-black text-amber-300 shrink-0">⚡${cw.cost}</span>`}
-        </div>
-        <div class="flex items-center justify-center gap-1.5 min-h-[26px]">
-          <span class="text-2xl leading-none">${cw.icon}</span>
-          ${cw.dish
-            ? `<div class="text-left leading-tight"><div class="text-[11px] font-black text-emerald-200">美味 ${cw.dish.total}</div><div class="text-[9px] text-emerald-100/80 truncate max-w-[78px]">${cw.dish.name.replace(/[《》]/g, '')}</div></div>`
-            : stagedIcons ? `<div class="flex items-center gap-0.5 bg-stone-950/60 px-1.5 py-0.5 rounded-full border border-amber-300/35">${stagedIcons}</div>` : ''}
-        </div>
-        <div class="text-[10px] font-bold ${cw.dish ? 'text-emerald-200' : recipeReady ? 'text-amber-200' : 'text-amber-100/85'}">
-          ${cw.frozen > 0 ? `❄️ 冻结 ${cw.frozen} 回合` : cw.dish ? '点击或拖动上菜' : cw.rested ? '休息中' : recipeReady ? '点菜谱卡组融合' : `空位 ${free}/${cw.cap}${cw.staged.length ? ' · 点锅烹饪' : ''}`}
-        </div>
-      </button>
-    `;
-  }).join('');
-  // Click / drag handling unified in interactions.js (empty/staged cookware opens modal, ready dish enters serve targeting)
+  // 厨具是独立的下方菜单栏，始终可见（不再与狩猎等共用切换栏）
+  renderCookwarePanel();
 
   // Hunting
   const ph = document.getElementById('panel-hunting');

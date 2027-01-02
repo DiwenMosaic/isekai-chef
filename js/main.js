@@ -5,6 +5,7 @@
 document.getElementById('btn-start-tutorial').addEventListener('click', () => startStage(1, true));
 document.getElementById('btn-skip-tutorial').addEventListener('click', () => startStage(4, true));
 document.getElementById('btn-home-rules').addEventListener('click', openRulesModal);
+document.getElementById('btn-home-shop').addEventListener('click', () => { SFX.click(); openShopScreen({ nextStage: null }); });
 document.getElementById('btn-open-rules').addEventListener('click', openRulesModal);
 document.getElementById('btn-orient-landscape').addEventListener('click', () => { SFX.click(); setOrientation('landscape'); });
 document.getElementById('btn-orient-portrait').addEventListener('click', () => { SFX.click(); setOrientation('portrait'); });
@@ -40,7 +41,7 @@ document.getElementById('btn-tut-next').addEventListener('click', () => {
 });
 document.getElementById('btn-tut-dismiss').addEventListener('click', () => { state.tutorialActive = false; render(); });
 
-['kitchen', 'hunting', 'owned', 'reserved'].forEach(t => {
+['hunting', 'owned', 'reserved'].forEach(t => {
   document.getElementById(`tab-${t}`).addEventListener('click', () => {
     state.activeMidTab = t;
     if (t === 'owned' && state.isScriptedTut && state.tutorialActive && state.coachIdx === 4) state.coachIdx = 5;
@@ -83,7 +84,7 @@ window.addEventListener('keydown', (e) => {
     if (toCook) cookInCookware(toCook.id);
   } else if (k === 's') serveToSelected(null);
   else if (k === 'r') { SFX.click(); openRecipeDeckModal(); }
-  else if (k === 'h') { state.activeMidTab = state.activeMidTab === 'hunting' ? 'kitchen' : 'hunting'; render(); }
+  else if (k === 'h') { state.activeMidTab = state.activeMidTab === 'hunting' ? 'owned' : 'hunting'; render(); }
   else if (k === 'e') endPlayerTurn();
 });
 

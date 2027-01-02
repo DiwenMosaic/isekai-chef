@@ -135,6 +135,7 @@ function openCookwareModal(cw, isEnemy = false) {
   const matchingRecipes = !isEnemy && !cw.dish && cw.staged.length ? getMatchingRecipes(cw.staged, state.recipeDeck) : [];
   const upgradeRecipes = !isEnemy && cw.dish && !cw.dish.recipeId ? getMatchingRecipes(cw.dish.ingredients, state.recipeDeck) : [];
   const tutCookLock = !isEnemy && state.isScriptedTut && state.tutorialActive && state.coachIdx === 12;
+  const hasActiveSkill = !isEnemy && (cw.effects || []).some(h => h.timing === 'cookwareSkill');
 
   openModal(`
     <div class="flex items-center justify-between pr-8">
@@ -180,9 +181,9 @@ function openCookwareModal(cw, isEnemy = false) {
             🔥 普通烹饪 ${cw.cost}⚡
           </button>
           ${cw.staged.length ? `<button id="mcw-undo" class="btn-slate rounded-xl px-3 py-2 text-xs" ${tutCookLock ? 'disabled' : ''}>取回</button>` : ''}
-          ${(cw.id === 'wok' || cw.id === 'grill') && !cw.rested && cw.frozen === 0 ? `
+          ${hasActiveSkill && !cw.rested && cw.frozen === 0 ? `
             <button id="mcw-skill" class="w-full btn-slate rounded-xl py-1.5 text-xs text-amber-200 border-amber-300/30" ${tutCookLock ? 'disabled' : ''}>
-              发动厨具技能：${cw.id === 'wok' ? '休息：拉一个新的顾客进大厅' : '休息并支付2⚡：召回并直接烹饪'}
+              发动厨具技能：${cw.skillDesc || '厨具技能'}
             </button>
           ` : ''}
         `}
@@ -264,6 +265,9 @@ function openRulesModal() {
       </div>
       <div class="p-2.5 rounded-xl bg-black/25 border border-amber-200/15">
         <strong>精力与操作：</strong>每回合精力归零并抽 2 牌。点击或拖动手牌即可瞄准目标：连向顾客生吃上菜、连向厨具入锅、连向弃牌槽 +2⚡、向上拖出施放能力卡。
+      </div>
+      <div class="p-2.5 rounded-xl bg-black/25 border border-amber-200/15">
+        <strong>采购与构筑：</strong>通关后用金币在「采购」页升级厨具、食材、能力卡与菜肴卡。厨具最多装备 3 件；主卡组最多 10 张（同名≤3）；菜谱卡组最多 10 张（同名≤2）。
       </div>
       <div class="p-2.5 rounded-xl bg-black/25 border border-amber-200/15">
         <strong>菜谱卡组：</strong>同名菜肴卡携带上限 2 张。锅内凑齐材料后，菜谱卡组会亮起金光，选择对应菜肴卡即可融合获得额外加成，并将该卡送入弃牌堆。
@@ -401,15 +405,18 @@ function openEndModal(won) {
       <div class="text-4xl mb-2">${won ? '🏆' : '💔'}</div>
       <h3 class="text-2xl font-black ${won ? 'text-amber-300' : 'text-rose-300'}">${won ? (state.stage < 5 ? `击败 ${state.enemy.name}！` : '登顶年度特级厨师！') : '挑战落败…'}</h3>
       <div class="text-xs text-amber-100/80 mt-2">我方 ${state.playerTraffic} vs 敌方 ${state.enemyTraffic}（${state.turn} 回合）</div>
-      <div class="mt-4 flex justify-center gap-2">
-        ${won && state.stage < 5 ? `<button id="end-next" class="btn-gold rounded-xl px-4 py-2 text-xs">第 ${state.stage + 1} 关 →</button>` : ''}
+      <div class="mt-4 flex flex-wrap justify-center gap-2">
+        ${won ? `<button id="end-shop" class="btn-gold rounded-xl px-4 py-2 text-xs">🛒 前往采购${state.stage < 5 ? ` · 准备第 ${state.stage + 1} 关` : ''}</button>` : ''}
         <button id="end-retry" class="btn-slate rounded-xl px-4 py-2 text-xs">重玩</button>
         <button id="end-home" class="btn-slate rounded-xl px-4 py-2 text-xs">主页</button>
       </div>
     </div>
   `);
-  const nx = document.getElementById('end-next');
-  if (nx) nx.addEventListener('click', () => { closeModal(); startStage(state.stage + 1, true); });
+  const shopBtn = document.getElementById('end-shop');
+  if (shopBtn) shopBtn.addEventListener('click', () => {
+    closeModal();
+    openShopScreen({ nextStage: state.stage < 5 ? state.stage + 1 : null });
+  });
   document.getElementById('end-retry').addEventListener('click', () => { closeModal(); startStage(state.stage, false); });
   document.getElementById('end-home').addEventListener('click', () => {
     closeModal();

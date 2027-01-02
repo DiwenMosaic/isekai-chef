@@ -146,7 +146,7 @@ async function useCookwareSkill(cwId) {
   closeModal();
   const res = await Engine.dispatch(state, { seat: 0, type: 'USE_COOKWARE_SKILL', cwId }, uiResolver);
   if (!res.ok) { if (res.message && res.message !== '已取消选择') showToast(res.message, 'rose'); return false; }
-  if (cwId === 'grill') SFX.cook();
+  if (res.dish) SFX.cook();
   else SFX.coin();
   render();
   return true;

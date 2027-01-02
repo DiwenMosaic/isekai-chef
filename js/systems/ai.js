@@ -13,12 +13,17 @@ function startStage(stageNum, showIntro = true) {
   const enemy = ENEMIES.find(e => e.stage === stageNum) || ENEMIES[0];
 
   // 用规则内核重建完全对称的双座位状态：players[0] / players[1] 字段一致，
-  // 敌人只是“由 AI 操控的座位 1”。
+  // 敌人只是“由 AI 操控的座位 1”。双方都使用符合上限的 loadout（主卡组 10 / 菜谱 10 / 厨具 3）。
+  const playerLoadout = Profile.getPlayerLoadoutForStage(stageNum);
+  const enemyLoadout = Profile.getEnemyLoadoutForStage(stageNum);
   Engine.initGameState(state, {
     stage: stageNum,
     winGoal: stageNum === 1 ? 15 : 40,
-    heroes: [null, enemy]
+    heroes: [null, enemy],
+    loadouts: [playerLoadout, enemyLoadout]
   });
+  // 金币是跨关卡的采购货币：进入关卡时沿用档案中的余额
+  state.players[0].gold = Profile.data.gold;
 
   Object.assign(state, {
     screen: 'game',
@@ -34,7 +39,7 @@ function startStage(stageNum, showIntro = true) {
     selectedCustomerId: null,
     selectedCustomerZone: null,
     detailStripHtml: '',
-    activeMidTab: 'kitchen',
+    activeMidTab: 'owned',
     tutorialActive: !!enemy.hasTutorial,
     tutorialStep: 0,
     enemyLastAction: `${enemy.name}已就位`
@@ -75,6 +80,8 @@ function startStage(stageNum, showIntro = true) {
   }
 
   document.getElementById('home-screen').classList.add('hidden');
+  const shopScreen = document.getElementById('shop-screen');
+  if (shopScreen) shopScreen.classList.add('hidden');
   document.getElementById('game-screen').classList.remove('hidden');
   if (window.clearTargeting) window.clearTargeting();
   render();
@@ -111,8 +118,16 @@ function startStage(stageNum, showIntro = true) {
 
 function checkWinLoss() {
   recalcTraffic();
-  if (state.playerTraffic >= state.winGoal) { state.gameOver = true; SFX.win(); openEndModal(true); return true; }
-  if (state.enemyTraffic >= state.winGoal) { state.gameOver = true; SFX.lose(); openEndModal(false); return true; }
+  if (state.playerTraffic >= state.winGoal) {
+    state.gameOver = true;
+    Profile.syncGoldFromGame(state.players[0].gold);
+    SFX.win(); openEndModal(true); return true;
+  }
+  if (state.enemyTraffic >= state.winGoal) {
+    state.gameOver = true;
+    Profile.syncGoldFromGame(state.players[0].gold);
+    SFX.lose(); openEndModal(false); return true;
+  }
   return false;
 }
 
@@ -591,7 +606,7 @@ async function runBarukTurn2Script(eName) {
     { side: 'enemy', name: '巴鲁克 · 暗巷酸汤摊主', avatar: '🧔', text: '“可恶，刷完还是没有满意的贵宾……算了，随手做道菜拿个凑数的吧。”' },
     { side: 'player', name: '你 · 见习厨师', avatar: '👨‍🍳', text: '“太好了！我提前把【微服大小姐】预约了下来！现在把刚出锅的《月光葱爆肉》端给她，就赢定啦！”' }
   ]);
-  state.activeMidTab = 'kitchen';
+  state.activeMidTab = 'owned';
   state.coachIdx = 18;
   render();
 }
